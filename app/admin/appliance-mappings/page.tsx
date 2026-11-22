@@ -1,689 +1,368 @@
 "use client";
 
-import { useCallback, useEffect, useState, Suspense } from "react";
 import Link from "next/link";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
+import ConfirmActionDialog from "@/app/components/ConfirmActionDialog";
+import {
+  addAppliancePhone,
+  getApplianceServiceTimeline,
+  getApplianceMappingBySerial,
+  getCustomerServiceHistory,
+  listApplianceMappings,
+  mapApplianceToCustomer,
+  searchApplianceMappingsByPhone,
+  type ApplianceMappingListResponse,
+} from "@/app/lib/admin-appliance-mappings-api";
+import type {
+  ApplianceServiceTimeline,
+  ApplianceMappingSearchResult,
+  CustomerApplianceMapping,
+  CustomerServiceBooking,
+} from "@/app/types/customer-history";
+import CustomerBookingTimelineDetails from "@/app/admin/components/CustomerBookingTimelineDetails";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api/v1";
+const PAGE_SIZE = 20;
+const EMPTY_PAGE: ApplianceMappingListResponse = { data: [], total: 0, page: 1, limit: PAGE_SIZE };
 
-type BookingRow = {
-  _id: string;
-  status: string;
-  contactPhone: string;
-  serviceName: string;
-  productDetails?: {
-    brand?: string;
-    modelNumber?: string;
-    serialNumber?: string;
-  };
-  createdAt?: string;
-};
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
 
-type ApplianceMapping = {
-  _id: string;
-  serialNumber: string;
-  phones: string[];
-  brand?: string;
-  modelNumber?: string;
-  primaryBookingId?: string | null;
-  bookingIds?: string[];
-  mappedBy?: string;
-  mappedAt?: string;
-  updatedAt?: string;
-};
-
-type SearchResult = {
-  phone: string;
-  user: {
-    _id: string;
-    phone: string;
-    fullName?: string;
-    email?: string;
-  } | null;
-  bookings: BookingRow[];
-  appliances: ApplianceMapping[];
-};
+function displayDate(value?: string | null): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("en-IN", { dateStyle: "medium" });
+}
 
 export default function AdminApplianceMappingsPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="admin-empty">
-          <div className="admin-spinner" style={{ margin: "0 auto" }} />
-        </div>
-      }
-    >
-      <AdminApplianceMappingsContent />
-    </Suspense>
-  );
+  return <Suspense fallback={<div className="admin-empty"><div className="admin-spinner" style={{ margin: "0 auto" }} /></div>}><AdminApplianceMappingsContent /></Suspense>;
 }
 
 function AdminApplianceMappingsContent() {
   const { token } = useAuth();
   const searchParams = useSearchParams();
-  const [phoneQuery, setPhoneQuery] = useState("");
-  const [serialQuery, setSerialQuery] = useState("");
-  const [search, setSearch] = useState<SearchResult | null>(null);
-  const [serialView, setSerialView] = useState<ApplianceMapping | null>(null);
-  const [recent, setRecent] = useState<ApplianceMapping[]>([]);
+  const handledQuery = useRef(false);
+  const [phoneQuery, setPhoneQuery] = useState(() => searchParams.get("phone") || "");
+  const [serialQuery, setSerialQuery] = useState(() => searchParams.get("serial") || "");
+  const [search, setSearch] = useState<ApplianceMappingSearchResult | null>(null);
+  const [phoneHistory, setPhoneHistory] = useState<CustomerServiceBooking[]>([]);
+  const [phoneHistoryError, setPhoneHistoryError] = useState("");
+  const [phoneHistoryLoading, setPhoneHistoryLoading] = useState(false);
+  const [serialMapping, setSerialMapping] = useState<CustomerApplianceMapping | null>(null);
+  const [selectedMapping, setSelectedMapping] = useState<CustomerApplianceMapping | null>(null);
+  const [timeline, setTimeline] = useState<ApplianceServiceTimeline | null>(null);
+  const [timelinePage, setTimelinePage] = useState(1);
+  const [timelineReload, setTimelineReload] = useState(0);
+  const [timelineLoading, setTimelineLoading] = useState(false);
+  const [timelineError, setTimelineError] = useState("");
+  const [mappings, setMappings] = useState(EMPTY_PAGE);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
+  const [listLoading, setListLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [listError, setListError] = useState("");
   const [success, setSuccess] = useState("");
-  const [bootstrapped, setBootstrapped] = useState(false);
-
   const [mapSerial, setMapSerial] = useState("");
   const [mapBrand, setMapBrand] = useState("");
   const [mapModel, setMapModel] = useState("");
   const [mapBookingId, setMapBookingId] = useState("");
   const [extraPhone, setExtraPhone] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [confirmMap, setConfirmMap] = useState(false);
+  const [confirmPhone, setConfirmPhone] = useState(false);
 
-  const authHeaders = useCallback(
-    () => ({
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    }),
-    [token],
-  );
-
-  const loadRecent = useCallback(async () => {
+  const refreshMappings = useCallback(async (nextPage = page) => {
     if (!token) return;
+    setListLoading(true);
+    setListError("");
     try {
-      const res = await fetch(`${API}/admin/appliance-mappings?page=1&limit=15`, {
-        headers: authHeaders(),
-      });
-      const json = await res.json();
-      setRecent(json.data || []);
-    } catch (err) {
-      console.error(err);
+      const result = await listApplianceMappings(token, nextPage, PAGE_SIZE);
+      setMappings(result);
+      setPage(result.page);
+    } catch (cause) {
+      setListError(errorMessage(cause, "Could not load appliance mappings."));
+    } finally {
+      setListLoading(false);
     }
-  }, [token, authHeaders]);
+  }, [page, token]);
 
-  useEffect(() => {
-    loadRecent();
-  }, [loadRecent]);
-
-  useEffect(() => {
-    if (!token || bootstrapped) return;
-    const phone = searchParams.get("phone");
-    const serial = searchParams.get("serial");
-    setBootstrapped(true);
-    if (phone) {
-      setPhoneQuery(phone);
-      (async () => {
-        setLoading(true);
-        try {
-          const res = await fetch(
-            `${API}/admin/appliance-mappings/search?phone=${encodeURIComponent(phone)}`,
-            { headers: authHeaders() },
-          );
-          const json = await res.json();
-          if (!res.ok) throw new Error(json.message || "Search failed");
-          setSearch(json);
-          if (serial) {
-            setSerialQuery(serial);
-            setMapSerial(serial);
-          } else if (json.appliances?.[0]) {
-            setMapSerial(json.appliances[0].serialNumber || "");
-          }
-          if (json.bookings?.[0]) setMapBookingId(json.bookings[0]._id);
-        } catch (err: any) {
-          setError(err.message || "Search failed");
-        } finally {
-          setLoading(false);
-        }
-      })();
-    } else if (serial) {
-      setSerialQuery(serial);
-      (async () => {
-        setLoading(true);
-        try {
-          const res = await fetch(
-            `${API}/admin/appliance-mappings/by-serial/${encodeURIComponent(serial)}`,
-            { headers: authHeaders() },
-          );
-          const json = await res.json();
-          if (!res.ok) throw new Error(json.message || "Serial not found");
-          setSerialView(json);
-          setMapSerial(json.serialNumber || "");
-          setMapBrand(json.brand || "");
-          setMapModel(json.modelNumber || "");
-        } catch (err: any) {
-          setError(err.message || "Lookup failed");
-        } finally {
-          setLoading(false);
-        }
-      })();
-    }
-  }, [token, bootstrapped, searchParams, authHeaders]);
-
-  const clearMessages = () => {
-    setError("");
-    setSuccess("");
-  };
-
-  const handleSearchPhone = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    clearMessages();
-    if (!phoneQuery.trim()) {
-      setError("Enter a phone number to search");
-      return;
-    }
-    setLoading(true);
-    setSerialView(null);
+  const lookupPhone = useCallback(async (phone: string) => {
+    if (!token) return;
+    setError(""); setSuccess(""); setLoading(true); setSerialMapping(null); setTimeline(null); setTimelinePage(1);
+    setPhoneHistory([]); setPhoneHistoryError(""); setPhoneHistoryLoading(false);
     try {
-      const res = await fetch(
-        `${API}/admin/appliance-mappings/search?phone=${encodeURIComponent(phoneQuery.trim())}`,
-        { headers: authHeaders() },
-      );
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || "Search failed");
-      setSearch(json);
-      if (json.appliances?.[0]) {
-        setMapSerial(json.appliances[0].serialNumber || "");
-        setMapBrand(json.appliances[0].brand || "");
-        setMapModel(json.appliances[0].modelNumber || "");
-      } else {
-        const withSerial = (json.bookings || []).find(
-          (b: BookingRow) => b.productDetails?.serialNumber,
-        );
-        if (withSerial) {
-          setMapSerial(withSerial.productDetails?.serialNumber || "");
-          setMapBrand(withSerial.productDetails?.brand || "");
-          setMapModel(withSerial.productDetails?.modelNumber || "");
-          setMapBookingId(withSerial._id);
-        } else if (json.bookings?.[0]) {
-          setMapBookingId(json.bookings[0]._id);
-          setMapBrand(json.bookings[0].productDetails?.brand || "");
-          setMapModel(json.bookings[0].productDetails?.modelNumber || "");
+      const result = await searchApplianceMappingsByPhone(token, phone.trim());
+      setSearch(result);
+      setMapBookingId(result.bookings[0]?._id || "");
+      const appliance = result.appliances[0];
+      const booking = result.bookings.find((row) => row.productDetails?.serialNumber) || result.bookings[0];
+      setMapSerial(appliance?.serialNumber || booking?.productDetails?.serialNumber || "");
+      setMapBrand(appliance?.brand || booking?.productDetails?.brand || "");
+      setMapModel(appliance?.modelNumber || booking?.productDetails?.modelNumber || "");
+      setSelectedMapping(appliance || null);
+      if (result.user?.role === "CUSTOMER") {
+        setPhoneHistoryLoading(true);
+        try {
+          const history = await getCustomerServiceHistory(token, result.user._id, 1, 100);
+          setPhoneHistory(history.bookings);
+        } catch (cause) {
+          setPhoneHistoryError(errorMessage(cause, "Customer-owned booking details could not be loaded."));
+        } finally {
+          setPhoneHistoryLoading(false);
         }
       }
-    } catch (err: any) {
-      setError(err.message || "Search failed");
+    } catch (cause) {
+      setError(errorMessage(cause, "Phone lookup failed."));
       setSearch(null);
-    } finally {
-      setLoading(false);
-    }
-  };
+      setSelectedMapping(null);
+    } finally { setLoading(false); }
+  }, [token]);
 
-  const handleLookupSerial = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    clearMessages();
-    if (!serialQuery.trim()) {
-      setError("Enter a serial number");
-      return;
-    }
-    setLoading(true);
-    setSearch(null);
+  const lookupSerial = useCallback(async (serial: string) => {
+    if (!token) return;
+    setError(""); setSuccess(""); setLoading(true); setSearch(null); setTimeline(null); setTimelinePage(1);
     try {
-      const res = await fetch(
-        `${API}/admin/appliance-mappings/by-serial/${encodeURIComponent(serialQuery.trim())}`,
-        { headers: authHeaders() },
-      );
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || "Serial not found");
-      setSerialView(json);
-      setMapSerial(json.serialNumber || "");
-      setMapBrand(json.brand || "");
-      setMapModel(json.modelNumber || "");
-    } catch (err: any) {
-      setError(err.message || "Lookup failed");
-      setSerialView(null);
-    } finally {
-      setLoading(false);
-    }
-  };
+      const mapping = await getApplianceMappingBySerial(token, serial.trim());
+      setSerialMapping(mapping);
+      setSelectedMapping(mapping);
+      setMapSerial(mapping.serialNumber);
+      setMapBrand(mapping.brand || "");
+      setMapModel(mapping.modelNumber || "");
+      setMapBookingId(mapping.primaryBookingId || "");
+    } catch (cause) {
+      setError(errorMessage(cause, "Appliance mapping not found."));
+      setSerialMapping(null);
+      setSelectedMapping(null);
+    } finally { setLoading(false); }
+  }, [token]);
 
-  const handleMap = async () => {
-    clearMessages();
-    const phone = search?.phone || phoneQuery.trim();
-    if (!phone) {
-      setError("Search a phone number first");
-      return;
-    }
-    if (!mapSerial.trim()) {
-      setError("Serial number is required");
-      return;
-    }
-    setSaving(true);
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    listApplianceMappings(token, 1, PAGE_SIZE)
+      .then((result) => { if (active) { setMappings(result); setPage(result.page); } })
+      .catch((cause: unknown) => { if (active) setListError(errorMessage(cause, "Could not load appliance mappings.")); })
+      .finally(() => { if (active) setListLoading(false); });
+    return () => { active = false; };
+  }, [token]);
+
+  useEffect(() => {
+    if (!token || handledQuery.current) return;
+    const phone = searchParams.get("phone");
+    const serial = searchParams.get("serial");
+    if (!phone && !serial) { handledQuery.current = true; return; }
+    handledQuery.current = true;
+    const timer = window.setTimeout(() => {
+      if (phone) void lookupPhone(phone);
+      else if (serial) void lookupSerial(serial);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [lookupPhone, lookupSerial, searchParams, token]);
+
+  useEffect(() => {
+    if (!token || !selectedMapping) return;
+    let active = true;
+    getApplianceServiceTimeline(token, selectedMapping.serialNumber, timelinePage, PAGE_SIZE)
+      .then((result) => { if (active) setTimeline(result); })
+      .catch((cause: unknown) => { if (active) { setTimeline(null); setTimelineError(errorMessage(cause, "Could not load this appliance timeline.")); } })
+      .finally(() => { if (active) setTimelineLoading(false); });
+    return () => { active = false; };
+  }, [selectedMapping, timelinePage, timelineReload, token]);
+
+  const submitPhoneSearch = (event: React.FormEvent<HTMLFormElement>) => { event.preventDefault(); void lookupPhone(phoneQuery); };
+  const submitSerialLookup = (event: React.FormEvent<HTMLFormElement>) => { event.preventDefault(); void lookupSerial(serialQuery); };
+
+  const saveMapping = async () => {
+    if (!token || !search) return;
+    setSaving(true); setError(""); setSuccess("");
     try {
-      const res = await fetch(`${API}/admin/appliance-mappings/map`, {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify({
-          phone,
-          serialNumber: mapSerial.trim(),
-          brand: mapBrand.trim() || undefined,
-          modelNumber: mapModel.trim() || undefined,
-          bookingId: mapBookingId || undefined,
-        }),
+      const mapping = await mapApplianceToCustomer(token, {
+        phone: search.phone,
+        serialNumber: mapSerial.trim(),
+        ...(mapBrand.trim() ? { brand: mapBrand.trim() } : {}),
+        ...(mapModel.trim() ? { modelNumber: mapModel.trim() } : {}),
+        ...(mapBookingId ? { bookingId: mapBookingId } : {}),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || "Mapping failed");
-      setSuccess(
-        `Mapped ${json.serialNumber} ↔ ${phone}. Associated phones: ${(json.phones || []).join(", ")}`,
-      );
-      setSerialView(json);
-      await handleSearchPhone();
-      await loadRecent();
-    } catch (err: any) {
-      setError(err.message || "Mapping failed");
-    } finally {
-      setSaving(false);
-    }
+      setSerialMapping(mapping); setSelectedMapping(mapping); setConfirmMap(false);
+      setSuccess(`Serial ${mapping.serialNumber} is associated with ${search.phone}.`);
+      await Promise.all([lookupPhone(search.phone), refreshMappings()]);
+    } catch (cause) { setError(errorMessage(cause, "Could not map this appliance.")); setConfirmMap(false); }
+    finally { setSaving(false); }
   };
 
-  const handleAddPhone = async () => {
-    clearMessages();
-    const serial = serialView?.serialNumber || mapSerial.trim();
-    if (!serial) {
-      setError("Load or enter a serial number first");
-      return;
-    }
-    if (!extraPhone.trim()) {
-      setError("Enter a phone number to add");
-      return;
-    }
-    setSaving(true);
+  const saveAdditionalPhone = async () => {
+    const serial = selectedMapping?.serialNumber || serialMapping?.serialNumber;
+    if (!token || !serial || !extraPhone.trim()) return;
+    setSaving(true); setError(""); setSuccess("");
     try {
-      const res = await fetch(
-        `${API}/admin/appliance-mappings/${encodeURIComponent(serial)}/phones`,
-        {
-          method: "POST",
-          headers: authHeaders(),
-          body: JSON.stringify({ phone: extraPhone.trim() }),
-        },
-      );
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.message || "Failed to add phone");
-      setSuccess(`Added ${extraPhone} to ${json.serialNumber}`);
-      setSerialView(json);
-      setExtraPhone("");
-      await loadRecent();
-      if (search) await handleSearchPhone();
-    } catch (err: any) {
-      setError(err.message || "Failed to add phone");
-    } finally {
-      setSaving(false);
-    }
+      const mapping = await addAppliancePhone(token, serial, extraPhone.trim());
+      setSelectedMapping(mapping); setSerialMapping(mapping); setExtraPhone(""); setConfirmPhone(false);
+      setSuccess(`Phone ${extraPhone.trim()} was associated with ${mapping.serialNumber}.`);
+      await refreshMappings();
+      if (search) await lookupPhone(search.phone);
+    } catch (cause) { setError(errorMessage(cause, "Could not add this phone.")); setConfirmPhone(false); }
+    finally { setSaving(false); }
   };
 
-  const activeMapping =
-    serialView ||
-    search?.appliances?.[0] ||
-    null;
+  const selectMapping = (mapping: CustomerApplianceMapping) => {
+    setTimeline(null); setTimelinePage(1); setTimelineError(""); setTimelineLoading(true);
+    setSelectedMapping(mapping); setSerialMapping(mapping); setSerialQuery(mapping.serialNumber);
+    setMapSerial(mapping.serialNumber); setMapBrand(mapping.brand || ""); setMapModel(mapping.modelNumber || "");
+    setError("");
+  };
 
-  return (
-    <div>
-      <div style={{ marginBottom: 24 }}>
-        <h2 style={{ fontSize: 22, fontWeight: 800, letterSpacing: -0.5 }}>
-          Appliance Serial Mapping
-        </h2>
-        <p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginTop: 4, maxWidth: 640 }}>
-          Map a technician-identified serial number to a phone registration.
-          After mapping, the serial becomes the primary appliance identity while
-          phones remain associated contacts.
-        </p>
-      </div>
+  const changeTimelinePage = (nextPage: number) => {
+    setTimelineLoading(true);
+    setTimelineError("");
+    setTimelinePage(nextPage);
+  };
 
-      {(error || success) && (
-        <div
-          style={{
-            marginBottom: 16,
-            padding: "12px 14px",
-            borderRadius: 10,
-            fontSize: 13,
-            background: error ? "var(--admin-error-soft)" : "var(--admin-success-soft)",
-            color: error ? "var(--admin-error)" : "var(--admin-success)",
-            border: `1px solid ${error ? "var(--admin-error)" : "var(--admin-success)"}22`,
-          }}
-        >
-          {error || success}
-        </div>
-      )}
+  const retryTimeline = () => {
+    setTimelineLoading(true);
+    setTimelineError("");
+    setTimelineReload((value) => value + 1);
+  };
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 24 }}>
-        <form id="phone-search-form" className="admin-card" onSubmit={handleSearchPhone}>
-          <h3 style={{ fontSize: 13, textTransform: "uppercase", letterSpacing: 1, color: "var(--admin-text-muted)", marginBottom: 12 }}>
-            Search by phone
-          </h3>
-          <div style={{ display: "flex", gap: 8 }}>
-            <input
-              className="admin-input"
-              placeholder="e.g. 9835009701"
-              value={phoneQuery}
-              onChange={(e) => setPhoneQuery(e.target.value)}
-            />
-            <button className="admin-btn admin-btn-primary" type="submit" disabled={loading}>
-              Search
-            </button>
-          </div>
-        </form>
+  const totalPages = Math.max(1, Math.ceil(mappings.total / (mappings.limit || PAGE_SIZE)));
+  const customers = timeline?.customers || [];
 
-        <form id="serial-lookup-form" className="admin-card" onSubmit={handleLookupSerial}>
-          <h3 style={{ fontSize: 13, textTransform: "uppercase", letterSpacing: 1, color: "var(--admin-text-muted)", marginBottom: 12 }}>
-            Lookup by serial
-          </h3>
-          <div style={{ display: "flex", gap: 8 }}>
-            <input
-              className="admin-input"
-              placeholder="e.g. WM123456789"
-              value={serialQuery}
-              onChange={(e) => setSerialQuery(e.target.value)}
-            />
-            <button className="admin-btn admin-btn-secondary" type="submit" disabled={loading}>
-              Lookup
-            </button>
-          </div>
-        </form>
-      </div>
+  return <div style={{ display: "flex", flexDirection: "column", gap: 20, padding: "0 8px" }}>
+    <header>
+      <h2 style={{ fontSize: 24, fontWeight: 800, letterSpacing: -0.5 }}>Customer & Appliance Timeline</h2>
+      <p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginTop: 5, maxWidth: 700 }}>Find customers by phone or appliances by serial, review service records, and manage customer associations.</p>
+    </header>
 
-      {loading && (
-        <div className="admin-empty" style={{ padding: 24 }}>
-          <div className="admin-spinner" style={{ margin: "0 auto" }} />
-        </div>
-      )}
+    {(error || success) && <div role={error ? "alert" : "status"} className="admin-card" style={{ padding: 13, color: error ? "var(--admin-error)" : "var(--admin-success)" }}>{error || success}</div>}
 
-      {search && !loading && (
-        <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 24, marginBottom: 24 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div className="admin-card">
-              <h3 style={{ fontSize: 13, textTransform: "uppercase", letterSpacing: 1, color: "var(--admin-text-muted)", marginBottom: 12 }}>
-                Registration · {search.phone}
-              </h3>
-              {search.user ? (
-                <div style={{ fontSize: 13, display: "flex", flexDirection: "column", gap: 6 }}>
-                  <div><strong style={{ color: "var(--admin-text-dim)" }}>Name:</strong> {search.user.fullName || "—"}</div>
-                  <div><strong style={{ color: "var(--admin-text-dim)" }}>Phone:</strong> {search.user.phone}</div>
-                  <div><strong style={{ color: "var(--admin-text-dim)" }}>Email:</strong> {search.user.email || "—"}</div>
-                </div>
-              ) : (
-                <p style={{ fontSize: 13, color: "var(--admin-text-dim)" }}>
-                  No user account for this phone — bookings may still exist as contact phone.
-                </p>
-              )}
-            </div>
-
-            <div className="admin-card">
-              <h3 style={{ fontSize: 13, textTransform: "uppercase", letterSpacing: 1, color: "var(--admin-text-muted)", marginBottom: 12 }}>
-                Bookings ({search.bookings.length})
-              </h3>
-              {search.bookings.length === 0 ? (
-                <p style={{ fontSize: 13, color: "var(--admin-text-dim)" }}>No bookings found</p>
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {search.bookings.map((b) => (
-                    <label
-                      key={b._id}
-                      style={{
-                        display: "flex",
-                        gap: 10,
-                        alignItems: "flex-start",
-                        padding: 10,
-                        borderRadius: 10,
-                        border: `1px solid ${mapBookingId === b._id ? "var(--admin-accent)" : "var(--admin-border)"}`,
-                        background: mapBookingId === b._id ? "var(--admin-accent-soft)" : "var(--admin-surface-2)",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <input
-                        type="radio"
-                        name="booking"
-                        checked={mapBookingId === b._id}
-                        onChange={() => {
-                          setMapBookingId(b._id);
-                          setMapBrand(b.productDetails?.brand || mapBrand);
-                          setMapModel(b.productDetails?.modelNumber || mapModel);
-                          if (b.productDetails?.serialNumber) {
-                            setMapSerial(b.productDetails.serialNumber);
-                          }
-                        }}
-                        style={{ marginTop: 3 }}
-                      />
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13 }}>
-                          <span style={{ fontWeight: 600 }}>{b.serviceName || "Service"}</span>
-                          <span style={{ color: "var(--admin-text-dim)" }}>{b.status}</span>
-                        </div>
-                        <div style={{ fontSize: 12, color: "var(--admin-text-dim)", marginTop: 4 }}>
-                          Serial: {b.productDetails?.serialNumber || "—"} ·{" "}
-                          {b.productDetails?.brand || "No brand"}
-                          {b.productDetails?.modelNumber ? ` / ${b.productDetails.modelNumber}` : ""}
-                        </div>
-                        <Link
-                          href={`/admin/bookings/${b._id}`}
-                          style={{ fontSize: 11, color: "var(--admin-info)", marginTop: 4, display: "inline-block" }}
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          Open booking →
-                        </Link>
-                      </div>
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {search.appliances.length > 0 && (
-              <div className="admin-card">
-                <h3 style={{ fontSize: 13, textTransform: "uppercase", letterSpacing: 1, color: "var(--admin-text-muted)", marginBottom: 12 }}>
-                  Existing mappings for this phone
-                </h3>
-                {search.appliances.map((a) => (
-                  <button
-                    key={a._id}
-                    type="button"
-                    className="admin-btn admin-btn-ghost"
-                    style={{ width: "100%", justifyContent: "flex-start", marginBottom: 8 }}
-                    onClick={() => {
-                      setSerialView(a);
-                      setMapSerial(a.serialNumber);
-                      setMapBrand(a.brand || "");
-                      setMapModel(a.modelNumber || "");
-                    }}
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
-                      qr_code_2
-                    </span>
-                    {a.serialNumber}
-                    <span style={{ color: "var(--admin-text-dim)", fontWeight: 400 }}>
-                      · {(a.phones || []).length} phone(s)
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-            <div className="admin-card">
-              <h3 style={{ fontSize: 13, textTransform: "uppercase", letterSpacing: 1, color: "var(--admin-text-muted)", marginBottom: 12 }}>
-                Map serial number
-              </h3>
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                <div>
-                  <label className="admin-label">Serial Number *</label>
-                  <input
-                    className="admin-input"
-                    placeholder="WM123456789"
-                    value={mapSerial}
-                    onChange={(e) => setMapSerial(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="admin-label">Brand</label>
-                  <input
-                    className="admin-input"
-                    placeholder="e.g. Samsung"
-                    value={mapBrand}
-                    onChange={(e) => setMapBrand(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="admin-label">Model Number</label>
-                  <input
-                    className="admin-input"
-                    placeholder="e.g. WW80T"
-                    value={mapModel}
-                    onChange={(e) => setMapModel(e.target.value)}
-                  />
-                </div>
-                <p style={{ fontSize: 12, color: "var(--admin-text-dim)" }}>
-                  Phone <strong style={{ color: "var(--admin-text)" }}>{search.phone}</strong> will
-                  remain associated. Optional selected booking will receive this serial.
-                </p>
-                <button
-                  className="admin-btn admin-btn-primary"
-                  type="button"
-                  onClick={handleMap}
-                  disabled={saving}
-                >
-                  {saving ? "Saving…" : "Confirm mapping"}
-                </button>
-              </div>
-            </div>
-
-            {activeMapping && (
-              <MappingCard
-                mapping={activeMapping}
-                extraPhone={extraPhone}
-                setExtraPhone={setExtraPhone}
-                onAddPhone={handleAddPhone}
-                saving={saving}
-              />
-            )}
-          </div>
-        </div>
-      )}
-
-      {!search && serialView && !loading && (
-        <div style={{ maxWidth: 480, marginBottom: 24 }}>
-          <MappingCard
-            mapping={serialView}
-            extraPhone={extraPhone}
-            setExtraPhone={setExtraPhone}
-            onAddPhone={handleAddPhone}
-            saving={saving}
-          />
-        </div>
-      )}
-
-      <div className="admin-card">
-        <h3 style={{ fontSize: 13, textTransform: "uppercase", letterSpacing: 1, color: "var(--admin-text-muted)", marginBottom: 12 }}>
-          Recent mappings
-        </h3>
-        {recent.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--admin-text-dim)" }}>No mappings yet</p>
-        ) : (
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Serial</th>
-                  <th>Phones</th>
-                  <th>Brand / Model</th>
-                  <th>Mapped by</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {recent.map((a) => (
-                  <tr key={a._id}>
-                    <td style={{ fontWeight: 600 }}>{a.serialNumber}</td>
-                    <td>{(a.phones || []).join(", ")}</td>
-                    <td>
-                      {[a.brand, a.modelNumber].filter(Boolean).join(" / ") || "—"}
-                    </td>
-                    <td>{a.mappedBy || "—"}</td>
-                    <td>
-                      <button
-                        className="admin-btn admin-btn-ghost admin-btn-sm"
-                        type="button"
-                        onClick={() => {
-                          setSerialView(a);
-                          setSerialQuery(a.serialNumber);
-                          setMapSerial(a.serialNumber);
-                          setMapBrand(a.brand || "");
-                          setMapModel(a.modelNumber || "");
-                        }}
-                      >
-                        View
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 14 }}>
+      <form className="admin-card" onSubmit={submitPhoneSearch} style={{ padding: 18 }}>
+        <label><span className="admin-label">Search customer phone</span><input className="admin-input" inputMode="tel" autoComplete="tel" placeholder="10 digit phone number" value={phoneQuery} onChange={(event) => setPhoneQuery(event.target.value)} /></label>
+        <button className="admin-btn admin-btn-primary" type="submit" disabled={loading || !phoneQuery.trim()} style={{ marginTop: 12 }}>Search by phone</button>
+      </form>
+      <form className="admin-card" onSubmit={submitSerialLookup} style={{ padding: 18 }}>
+        <label><span className="admin-label">Lookup appliance serial</span><input className="admin-input" placeholder="Appliance serial number" value={serialQuery} onChange={(event) => setSerialQuery(event.target.value)} /></label>
+        <button className="admin-btn admin-btn-secondary" type="submit" disabled={loading || !serialQuery.trim()} style={{ marginTop: 12 }}>Lookup serial</button>
+      </form>
     </div>
-  );
+
+    {loading && <div className="admin-empty"><div className="admin-spinner" style={{ margin: "0 auto" }} /><p>Searching…</p></div>}
+
+    {search && !loading && <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 330px), 1fr))", gap: 14 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <div className="admin-card" style={{ padding: 18 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 750, marginBottom: 12 }}>Customer lookup · {search.phone}</h3>
+            {search.user ? <>
+              <p style={{ fontWeight: 700 }}>{search.user.fullName || "Customer"}</p>
+              <p style={{ color: "var(--admin-text-dim)", fontSize: 13, marginTop: 4 }}>{search.user.phone} {search.user.email ? `· ${search.user.email}` : ""}</p>
+              {search.user && <Link className="admin-btn admin-btn-secondary admin-btn-sm" style={{ marginTop: 12 }} href={`/admin/customers/${encodeURIComponent(search.user._id)}`}>Open customer service history</Link>}
+            </> : <p style={{ color: "var(--admin-text-dim)", fontSize: 13 }}>No customer account found. Contact-phone bookings and appliance mappings can still be reviewed.</p>}
+        </div>
+        <div className="admin-card" style={{ padding: 18 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 750, marginBottom: 12 }}>Phone service history ({search.bookings.length})</h3>
+          {!search.bookings.length ? <p style={{ color: "var(--admin-text-dim)", fontSize: 13 }}>No bookings found for this phone.</p> : <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {search.bookings.map((booking) => <div key={booking._id} style={{ border: "1px solid var(--admin-border)", borderRadius: 10, padding: 11 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 6, fontSize: 13 }}><strong>{booking.serviceName || booking.productDetails?.brand || "Service booking"}</strong><span className="admin-badge admin-badge-ghost">{booking.status}</span></div>
+              <p style={{ fontSize: 12, color: "var(--admin-text-dim)", marginTop: 5 }}>{displayDate(booking.createdAt)} · {booking.productDetails?.serialNumber || "No serial recorded"}</p>
+              <Link href={`/admin/bookings/${encodeURIComponent(booking._id)}`} style={{ fontSize: 12, color: "var(--admin-info)" }}>Open booking →</Link>
+              {phoneHistory.find((row) => row._id === booking._id) && <CustomerBookingTimelineDetails booking={phoneHistory.find((row) => row._id === booking._id)!} />}
+            </div>)}
+          </div>}
+          {phoneHistoryLoading && <p style={{ color: "var(--admin-text-dim)", fontSize: 12, marginTop: 8 }}>Loading linked visits, parts, warranty and invoice details…</p>}
+          {phoneHistoryError && <p role="status" style={{ color: "var(--admin-text-muted)", fontSize: 12, marginTop: 8 }}>{phoneHistoryError} Use the booking details page for the source record.</p>}
+          {search.bookings.length > 0 && <small style={{ display: "block", color: "var(--admin-text-muted)", marginTop: 8 }}>Phone matches identify contact details only. Confirm the correct booking and appliance before creating a link.</small>}
+        </div>
+        <div className="admin-card" style={{ padding: 18 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 750, marginBottom: 12 }}>Mapped appliances ({search.appliances.length})</h3>
+          {!search.appliances.length ? <p style={{ color: "var(--admin-text-dim)", fontSize: 13 }}>No appliances are currently mapped to this phone.</p> : search.appliances.map((mapping) => <button type="button" key={mapping._id} className="admin-btn admin-btn-ghost" onClick={() => selectMapping(mapping)} style={{ width: "100%", justifyContent: "space-between", marginBottom: 6 }}><span>{mapping.serialNumber}</span><small>{mapping.phones.length} phone(s)</small></button>)}
+        </div>
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <div className="admin-card" style={{ padding: 18 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 750, marginBottom: 12 }}>Map appliance to this customer</h3>
+          <label><span className="admin-label">Serial number *</span><input className="admin-input" value={mapSerial} onChange={(event) => setMapSerial(event.target.value)} required /></label>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 10, marginTop: 10 }}>
+            <label><span className="admin-label">Brand</span><input className="admin-input" value={mapBrand} onChange={(event) => setMapBrand(event.target.value)} /></label>
+            <label><span className="admin-label">Model</span><input className="admin-input" value={mapModel} onChange={(event) => setMapModel(event.target.value)} /></label>
+          </div>
+          <label style={{ display: "block", marginTop: 10 }}><span className="admin-label">Attach booking (optional)</span><select className="admin-input" value={mapBookingId} onChange={(event) => setMapBookingId(event.target.value)}><option value="">No booking selected</option>{search.bookings.map((booking) => <option key={booking._id} value={booking._id}>{booking.serviceName || "Service"} · {displayDate(booking.createdAt)} · {booking._id.slice(-7)}</option>)}</select></label>
+          <p style={{ color: "var(--admin-text-dim)", fontSize: 12, marginTop: 8 }}>Customer phone: {search.phone}. Attaching a booking also updates its appliance serial in the backend.</p>
+          <button className="admin-btn admin-btn-primary" onClick={() => setConfirmMap(true)} disabled={saving || !mapSerial.trim()} style={{ marginTop: 12 }}>Map serial to customer</button>
+        </div>
+        {selectedMapping && <ApplianceTimeline mapping={selectedMapping} timeline={timeline} timelinePage={timelinePage} timelineLoading={timelineLoading || (!timeline && !timelineError)} timelineError={timelineError} customers={customers} onTimelinePageChange={changeTimelinePage} onRetryTimeline={retryTimeline} extraPhone={extraPhone} setExtraPhone={setExtraPhone} onAddPhone={() => setConfirmPhone(true)} saving={saving} />}
+      </div>
+    </section>}
+
+    {!search && serialMapping && !loading && <ApplianceTimeline mapping={serialMapping} timeline={timeline} timelinePage={timelinePage} timelineLoading={timelineLoading || (!timeline && !timelineError)} timelineError={timelineError} customers={customers} onTimelinePageChange={changeTimelinePage} onRetryTimeline={retryTimeline} extraPhone={extraPhone} setExtraPhone={setExtraPhone} onAddPhone={() => setConfirmPhone(true)} saving={saving} />}
+
+    <section className="admin-card" style={{ padding: 18 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
+        <div><h3 style={{ fontSize: 16, fontWeight: 750 }}>Appliance mapping directory</h3><p style={{ color: "var(--admin-text-dim)", fontSize: 12, marginTop: 3 }}>{mappings.total} mapping records</p></div>
+        <button className="admin-btn admin-btn-secondary admin-btn-sm" disabled={listLoading} onClick={() => void refreshMappings()}>Refresh</button>
+      </div>
+      {listError && <div role="alert" style={{ marginBottom: 12, color: "var(--admin-error)" }}>{listError} <button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => void refreshMappings()}>Retry</button></div>}
+      {listLoading ? <div className="admin-empty"><div className="admin-spinner" style={{ margin: "0 auto" }} /><p>Loading mappings…</p></div> : mappings.data.length === 0 ? <div className="admin-empty"><p>No appliance mappings found.</p></div> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Serial</th><th>Customer phones</th><th>Brand / model</th><th>Primary booking</th><th>Updated</th><th /></tr></thead><tbody>{mappings.data.map((mapping) => <tr key={mapping._id}>
+        <td style={{ fontWeight: 700 }}>{mapping.serialNumber}</td><td>{mapping.phones.length ? mapping.phones.join(", ") : "—"}</td><td>{[mapping.brand, mapping.modelNumber].filter(Boolean).join(" / ") || "—"}</td><td>{mapping.primaryBookingId ? <Link href={`/admin/bookings/${encodeURIComponent(mapping.primaryBookingId)}`}>{mapping.primaryBookingId.slice(-8)}</Link> : "—"}</td><td>{displayDate(mapping.updatedAt)}</td><td><button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => selectMapping(mapping)}>Timeline</button></td>
+      </tr>)}</tbody></table></div>}
+      {!listLoading && totalPages > 1 && <div className="admin-pagination"><span>Page {page} of {totalPages}</span><div className="admin-pagination-btns"><button className="admin-pagination-btn" aria-label="Previous mappings page" disabled={page <= 1} onClick={() => void refreshMappings(page - 1)}>‹</button><button className="admin-pagination-btn" aria-label="Next mappings page" disabled={page >= totalPages} onClick={() => void refreshMappings(page + 1)}>›</button></div></div>}
+    </section>
+
+    <ConfirmActionDialog open={confirmMap} title="Map this appliance?" description={`Associate serial ${mapSerial.trim()} with customer phone ${search?.phone || ""}${mapBookingId ? ` and booking ${mapBookingId}` : ""}.`} confirmLabel="Confirm mapping" busy={saving} onCancel={() => !saving && setConfirmMap(false)} onConfirm={() => void saveMapping()} />
+    <ConfirmActionDialog open={confirmPhone} title="Add customer phone?" description={`Associate ${extraPhone.trim()} with appliance ${selectedMapping?.serialNumber || serialMapping?.serialNumber || ""}.`} confirmLabel="Add phone" busy={saving} onCancel={() => !saving && setConfirmPhone(false)} onConfirm={() => void saveAdditionalPhone()} />
+  </div>;
 }
 
-function MappingCard({
-  mapping,
-  extraPhone,
-  setExtraPhone,
-  onAddPhone,
-  saving,
+function ApplianceTimeline({
+  mapping, timeline, timelinePage, timelineLoading, timelineError, customers,
+  onTimelinePageChange, onRetryTimeline, extraPhone, setExtraPhone, onAddPhone, saving,
 }: {
-  mapping: ApplianceMapping;
+  mapping: CustomerApplianceMapping;
+  timeline: ApplianceServiceTimeline | null;
+  timelinePage: number;
+  timelineLoading: boolean;
+  timelineError: string;
+  customers: ApplianceServiceTimeline["customers"];
+  onTimelinePageChange: (page: number) => void;
+  onRetryTimeline: () => void;
   extraPhone: string;
-  setExtraPhone: (v: string) => void;
+  setExtraPhone: (phone: string) => void;
   onAddPhone: () => void;
   saving: boolean;
 }) {
-  return (
-    <div className="admin-card">
-      <h3 style={{ fontSize: 13, textTransform: "uppercase", letterSpacing: 1, color: "var(--admin-text-muted)", marginBottom: 12 }}>
-        Appliance identity
-      </h3>
-      <div style={{ fontSize: 13, display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
-        <div>
-          <strong style={{ color: "var(--admin-text-dim)" }}>Serial:</strong>{" "}
-          <span style={{ fontWeight: 700, letterSpacing: 0.3 }}>{mapping.serialNumber}</span>
-        </div>
-        <div>
-          <strong style={{ color: "var(--admin-text-dim)" }}>Brand / Model:</strong>{" "}
-          {[mapping.brand, mapping.modelNumber].filter(Boolean).join(" / ") || "—"}
-        </div>
-        <div>
-          <strong style={{ color: "var(--admin-text-dim)" }}>Associated phones:</strong>
-          <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
-            {(mapping.phones || []).map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-        </div>
-        {mapping.primaryBookingId && (
-          <div>
-            <strong style={{ color: "var(--admin-text-dim)" }}>Primary booking:</strong>{" "}
-            <Link href={`/admin/bookings/${mapping.primaryBookingId}`} style={{ color: "var(--admin-info)" }}>
-              {mapping.primaryBookingId.slice(-8)}
-            </Link>
-          </div>
-        )}
-      </div>
-
-      <label className="admin-label">Add another phone</label>
-      <div style={{ display: "flex", gap: 8 }}>
-        <input
-          className="admin-input"
-          placeholder="7004771388"
-          value={extraPhone}
-          onChange={(e) => setExtraPhone(e.target.value)}
-        />
-        <button
-          className="admin-btn admin-btn-secondary"
-          type="button"
-          onClick={onAddPhone}
-          disabled={saving}
-        >
-          Add
-        </button>
-      </div>
+  const primary = timeline?.primaryBooking;
+  const totalPages = timeline?.pagination.totalPages || 1;
+  return <section className="admin-card" style={{ padding: 18 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
+      <div><h3 style={{ fontSize: 17, fontWeight: 750 }}>Appliance timeline</h3><p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginTop: 4 }}>{mapping.serialNumber} · {[mapping.brand, mapping.modelNumber].filter(Boolean).join(" / ") || "Brand/model not recorded"}</p></div>
+      {mapping.primaryBookingId && <Link className="admin-btn admin-btn-secondary admin-btn-sm" href={`/admin/bookings/${encodeURIComponent(mapping.primaryBookingId)}`}>Primary booking</Link>}
     </div>
-  );
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 14, marginTop: 16 }}>
+      <div><strong style={{ fontSize: 13 }}>Associated phones</strong><div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 7 }}>{mapping.phones.map((phone) => <span className="admin-badge admin-badge-ghost" key={phone}>{phone}</span>)}</div>
+        <div style={{ display: "flex", gap: 8, marginTop: 10 }}><input aria-label="Additional phone" className="admin-input" inputMode="tel" placeholder="Add phone number" value={extraPhone} onChange={(event) => setExtraPhone(event.target.value)} /><button className="admin-btn admin-btn-secondary admin-btn-sm" disabled={saving || !extraPhone.trim()} onClick={onAddPhone}>Add</button></div>
+      </div>
+      <div><strong style={{ fontSize: 13 }}>Customer accounts</strong>{customers.length ? customers.map((customer) => <div key={customer._id} style={{ marginTop: 7 }}><Link href={`/admin/customers/${encodeURIComponent(customer._id)}`} style={{ color: "var(--admin-info)" }}>{customer.fullName || customer.phone || customer._id}</Link><small style={{ display: "block", color: "var(--admin-text-muted)" }}>{customer.phone}</small></div>) : <p style={{ fontSize: 12, color: "var(--admin-text-dim)", marginTop: 7 }}>{timelineLoading ? "Checking associated customer records…" : "No customer account exists for the associated phone numbers."}</p>}</div>
+    </div>
+    {primary && <div style={{ marginTop: 14, border: "1px solid var(--admin-border)", borderRadius: 9, padding: 10, fontSize: 12 }}>
+      <strong>Primary booking information</strong>
+      <p style={{ color: "var(--admin-text-dim)", marginTop: 4 }}>{primary.serviceName || primary.serviceType || "Service"} · {primary.status} · {displayDate(primary.createdAt)}</p>
+    </div>}
+    <h4 style={{ fontSize: 14, fontWeight: 700, margin: "18px 0 8px" }}>Relevant service history</h4>
+    {timelineError && <div role="alert" style={{ color: "var(--admin-error)", fontSize: 13 }}><p>{timelineError}</p><button className="admin-btn admin-btn-secondary admin-btn-sm" onClick={onRetryTimeline} style={{ marginTop: 7 }}>Retry timeline</button></div>}
+    {timelineLoading ? <div className="admin-empty"><div className="admin-spinner" style={{ margin: "0 auto" }} /><p>Loading appliance service history…</p></div> : !timelineError && !timeline?.bookings.length ? <div className="admin-empty" style={{ padding: 18 }}><p>No bookings are linked by this appliance’s exact serial or explicit booking associations.</p></div> : timeline && <div style={{ display: "grid", gap: 9 }}>{timeline.bookings.map((booking) => {
+      const service = booking.serviceId && typeof booking.serviceId === "object" ? booking.serviceId.name || booking.serviceId.slug : null;
+      const technician = booking.technicianId && typeof booking.technicianId === "object" ? booking.technicianId.name : null;
+      return <article key={booking._id} style={{ border: "1px solid var(--admin-border)", borderRadius: 10, padding: 12 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+          <div><strong>{service || booking.serviceType || "Service booking"}</strong><p style={{ fontSize: 12, color: "var(--admin-text-dim)", marginTop: 4 }}>{displayDate(booking.createdAt)} · {booking.contactPhone || "No phone recorded"}{technician ? ` · ${technician}` : ""}</p></div>
+          <span className="admin-badge admin-badge-ghost">{booking.status.replaceAll("_", " ")}</span>
+        </div>
+        <Link className="admin-btn admin-btn-secondary admin-btn-sm" href={`/admin/bookings/${encodeURIComponent(booking._id)}`} style={{ marginTop: 8 }}>Booking details</Link>
+        <CustomerBookingTimelineDetails booking={booking} />
+      </article>;
+    })}</div>}
+    {timeline && timeline.pagination.totalPages > 1 && <div className="admin-pagination"><span>Page {timelinePage} of {timeline.pagination.totalPages} · {timeline.pagination.total} booking(s)</span><div className="admin-pagination-btns"><button className="admin-pagination-btn" aria-label="Previous appliance history page" disabled={timelinePage <= 1 || timelineLoading} onClick={() => onTimelinePageChange(timelinePage - 1)}>‹</button><button className="admin-pagination-btn" aria-label="Next appliance history page" disabled={timelinePage >= totalPages || timelineLoading} onClick={() => onTimelinePageChange(timelinePage + 1)}>›</button></div></div>}
+    {timeline?.historyLimitations.length ? <details style={{ marginTop: 10, color: "var(--admin-text-muted)", fontSize: 12 }}><summary style={{ cursor: "pointer" }}>Timeline coverage notes</summary><ul style={{ paddingLeft: 20, marginTop: 5 }}>{timeline.historyLimitations.map((note) => <li key={note}>{note}</li>)}</ul></details> : null}
+  </section>;
 }
