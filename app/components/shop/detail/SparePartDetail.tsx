@@ -353,6 +353,7 @@ export default function SparePartDetail({ id }: { id: string }) {
                   part.isInStock ?? Number(part.stock || 0) > 0
                 }
                 productLabel={part.partType?.type}
+                warrantyMonths={part.warrantyMonths}
               />
 
               <div className="mt-3">
