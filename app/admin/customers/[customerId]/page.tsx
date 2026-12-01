@@ -40,6 +40,20 @@ function eventIcon(type: string): string {
   }
 }
 
+function statusBadgeColor(status: string): string {
+  const s = (status || "").toUpperCase();
+  if (s === "COMPLETED" || s === "PAYMENT_COLLECTED") return "var(--admin-success)";
+  if (s === "CANCELLED" || s === "USER_CANCELLED" || s === "ADMIN_CANCELLED" || s === "DECLINED") return "var(--admin-error)";
+  if (s === "PENDING_ACCEPTANCE" || s === "RESCHEDULED") return "var(--admin-warning)";
+  return "var(--admin-accent)";
+}
+
+function technicianName(booking: CustomerServiceBooking): string | null {
+  const tech = booking.technicianId;
+  if (tech && typeof tech === "object" && tech.name) return String(tech.name);
+  return null;
+}
+
 export default function AdminCustomerServiceHistoryPage() {
   const params = useParams<{ customerId: string }>();
   const customerId = Array.isArray(params.customerId) ? params.customerId[0] : params.customerId;
@@ -77,6 +91,15 @@ export default function AdminCustomerServiceHistoryPage() {
   const changePage = (nextPage: number) => { setLoading(true); setError(""); setPage(nextPage); };
   const totalPages = history?.pagination.totalPages || 1;
   const timeline = history?.unifiedTimeline || [];
+  const activeWarranties = (history?.bookings || []).filter(
+    (b) => Array.isArray(b.warranties) && b.warranties.some((w: any) => w.status === 'ACTIVE')
+  ).length;
+  const partsRecorded = (history?.bookings || []).filter(
+    (b) => b.partsHistory?.availability === 'RECORDED'
+  ).length;
+  const openFollowUps = (history?.unifiedTimeline || []).filter(
+    (e) => e.type === 'follow_up' && e.data.status === 'OPEN'
+  ).length;
 
   return <div style={{ display: "flex", flexDirection: "column", gap: 20, padding: "0 8px" }}>
     <Link href="/admin/appliance-mappings" className="admin-btn admin-btn-secondary admin-btn-sm" style={{ alignSelf: "flex-start" }}>← Customer & appliance lookup</Link>
@@ -105,8 +128,41 @@ export default function AdminCustomerServiceHistoryPage() {
     {loading ? <div className="admin-empty"><div className="admin-spinner" style={{ margin: "0 auto" }} /><p>Loading customer history…</p></div> : !history ? <div className="admin-card" style={{ padding: 18 }} role="alert"><p style={{ color: "var(--admin-error)" }}>{error || "Customer or service history not found."}</p><button className="admin-btn admin-btn-secondary admin-btn-sm" onClick={() => void retry()} style={{ marginTop: 12 }}>Try again</button></div> : <>
       <section className="admin-card" style={{ padding: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 14, flexWrap: "wrap" }}>
-          <div><div style={{ fontSize: 11, color: "var(--admin-text-muted)", textTransform: "uppercase", letterSpacing: 0.7 }}>Customer profile</div><h2 style={{ fontSize: 23, fontWeight: 800, marginTop: 5 }}>{history.customer.fullName || "Customer"}</h2><p style={{ color: "var(--admin-text-dim)", fontSize: 13, marginTop: 5 }}>{history.customer.phone || "No phone"}{history.customer.email ? ` · ${history.customer.email}` : ""}</p></div>
-          <div style={{ textAlign: "right", color: "var(--admin-text-dim)", fontSize: 12 }}><div>Customer since</div><strong>{dateLabel(history.customer.createdAt)}</strong><div style={{ marginTop: 6 }}>{history.pagination.total} service booking(s)</div></div>
+          <div style={{ flex: 1, minWidth: 260 }}>
+            <div style={{ fontSize: 11, color: "var(--admin-text-muted)", textTransform: "uppercase", letterSpacing: 0.7, marginBottom: 6 }}>Customer profile</div>
+            <h2 style={{ fontSize: 23, fontWeight: 800, marginTop: 0, marginBottom: 4 }}>{history.customer.fullName || "Customer"}</h2>
+            <p style={{ color: "var(--admin-text-dim)", fontSize: 13, marginTop: 0 }}>{history.customer.phone || "No phone"}{history.customer.email ? ` · ${history.customer.email}` : ""}</p>
+          </div>
+          <div style={{ textAlign: "right", color: "var(--admin-text-dim)", fontSize: 12, minWidth: 200 }}>
+            <div style={{ fontSize: 11, color: "var(--admin-text-muted)", textTransform: "uppercase", letterSpacing: 0.7, marginBottom: 4 }}>Customer since</div>
+            <strong style={{ display: "block", fontSize: 15 }}>{dateLabel(history.customer.createdAt)}</strong>
+            <div style={{ marginTop: 6, fontSize: 12 }}>{history.pagination.total} service booking(s)</div>
+          </div>
+        </div>
+      </section>
+
+      <section className="admin-card" style={{ padding: 20, marginTop: 0 }}>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 0 }}>
+          <div style={{ flex: 1, minWidth: 140, display: "flex", flexDirection: "column", gap: 6, padding: 12, border: "1px solid var(--admin-border)", borderRadius: 8, background: "var(--admin-surface-2)" }}>
+            <div style={{ fontSize: 10, color: "var(--admin-text-muted)", textTransform: "uppercase", letterSpacing: 0.5 }}>Total bookings</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: "var(--admin-text)" }}>{history.pagination.total}</div>
+            <div style={{ fontSize: 10, color: "var(--admin-text-muted)" }}>Customer-wide</div>
+          </div>
+          <div style={{ flex: 1, minWidth: 140, display: "flex", flexDirection: "column", gap: 6, padding: 12, border: "1px solid var(--admin-border)", borderRadius: 8, background: "var(--admin-surface-2)" }}>
+            <div style={{ fontSize: 10, color: "var(--admin-text-muted)", textTransform: "uppercase", letterSpacing: 0.5 }}>Active warranties</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: "var(--admin-text)" }}>{activeWarranties}</div>
+            <div style={{ fontSize: 10, color: "var(--admin-text-muted)" }}>On this page</div>
+          </div>
+          <div style={{ flex: 1, minWidth: 140, display: "flex", flexDirection: "column", gap: 6, padding: 12, border: "1px solid var(--admin-border)", borderRadius: 8, background: "var(--admin-surface-2)" }}>
+            <div style={{ fontSize: 10, color: "var(--admin-text-muted)", textTransform: "uppercase", letterSpacing: 0.5 }}>Parts recorded</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: "var(--admin-text)" }}>{partsRecorded}</div>
+            <div style={{ fontSize: 10, color: "var(--admin-text-muted)" }}>On this page</div>
+          </div>
+          <div style={{ flex: 1, minWidth: 140, display: "flex", flexDirection: "column", gap: 6, padding: 12, border: "1px solid var(--admin-border)", borderRadius: 8, background: "var(--admin-surface-2)" }}>
+            <div style={{ fontSize: 10, color: "var(--admin-text-muted)", textTransform: "uppercase", letterSpacing: 0.5 }}>Open follow-ups</div>
+            <div style={{ fontSize: 20, fontWeight: 800, color: "var(--admin-text)" }}>{openFollowUps}</div>
+            <div style={{ fontSize: 10, color: "var(--admin-text-muted)" }}>On this page</div>
+          </div>
         </div>
       </section>
 
@@ -145,10 +201,16 @@ export default function AdminCustomerServiceHistoryPage() {
           <h3 style={{ fontSize: 17, fontWeight: 750 }}>Appliances ({history.appliances.length})</h3>
           <p style={{ color: "var(--admin-text-dim)", fontSize: 12, marginTop: 3 }}>Mappings associated with this customer’s returned service history.</p>
         </div>
-        {!history.appliances.length ? <div className="admin-empty"><p>No appliances are associated with the bookings on this page.</p></div> : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 12 }}>{history.appliances.map((appliance) => <div className="admin-card" key={appliance._id} style={{ padding: 16 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "flex-start" }}><strong>{appliance.serialNumber}</strong><Link aria-label={`View timeline for appliance ${appliance.serialNumber}`} className="admin-btn admin-btn-ghost admin-btn-sm" href={`/admin/appliance-mappings?serial=${encodeURIComponent(appliance.serialNumber)}`}>Timeline</Link></div>
-          <p style={{ color: "var(--admin-text-dim)", fontSize: 13, marginTop: 5 }}>{[appliance.brand, appliance.modelNumber].filter(Boolean).join(" / ") || "Brand/model not recorded"}</p>
-          <small style={{ color: "var(--admin-text-muted)" }}>Mapped {dateLabel(appliance.mappedAt)} · {appliance.serviceBookingIds.length} booking(s) on this page</small>
+        {!history.appliances.length ? <div className="admin-empty"><p>No appliances are associated with the bookings on this page.</p></div> : <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 12 }}>{history.appliances.map((appliance) => <div className="admin-card" key={appliance._id} style={{ padding: 16, display: "flex", flexDirection: "column", gap: 10, border: "1px solid var(--admin-border)", borderRadius: 8, background: "var(--admin-surface)" }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ fontSize: 18, fontWeight: 800, color: "var(--admin-text)" }}>{appliance.serialNumber}</div>
+            <span style={{ fontSize: 11, fontWeight: 700, color: "var(--admin-accent)", background: "var(--admin-accent-soft)", padding: "2px 8px", borderRadius: 4 }}>{appliance.serviceBookingIds.length} booking(s) on this page</span>
+          </div>
+          <p style={{ color: "var(--admin-text-dim)", fontSize: 13, margin: 0 }}>{[appliance.brand, appliance.modelNumber].filter(Boolean).join(" / ") || "Brand/model not recorded"}</p>
+          <div style={{ display: "flex", gap: 12, alignItems: "center", color: "var(--admin-text-muted)", fontSize: 12 }}>
+            <span>Mapped {dateLabel(appliance.mappedAt)}</span>
+            <Link aria-label={`View timeline for appliance ${appliance.serialNumber}`} className="admin-btn admin-btn-ghost admin-btn-sm" href={`/admin/appliance-mappings?serial=${encodeURIComponent(appliance.serialNumber)}`}>Timeline</Link>
+          </div>
         </div>)}</div>}
       </section>
 
@@ -159,10 +221,18 @@ export default function AdminCustomerServiceHistoryPage() {
         </div>
         {!history.bookings.length ? <div className="admin-empty"><p>No service bookings found for this customer.</p></div> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Booking date</th><th>Service</th><th>Appliance</th><th>Status</th><th>Details</th></tr></thead><tbody>{history.bookings.map((booking) => <Fragment key={booking._id}>
           <tr>
-            <td>{dateLabel(booking.createdAt)}</td><td><div style={{ fontWeight: 650 }}>{serviceName(booking)}</div><small style={{ color: "var(--admin-text-muted)" }}>{booking.contactPhone || ""}</small></td>
+            <td>{dateLabel(booking.createdAt)}</td>
+            <td>
+              <div style={{ fontWeight: 650 }}>{serviceName(booking)}</div>
+              {technicianName(booking) && <div style={{ fontSize: 11, color: "var(--admin-text-muted)", marginTop: 2 }}>Technician: {technicianName(booking)}</div>}
+              {!technicianName(booking) && booking.contactPhone && <div style={{ fontSize: 11, color: "var(--admin-text-muted)", marginTop: 2 }}>{booking.contactPhone}</div>}
+            </td>
             <td>{booking.appliance?.serialNumber ? <Link href={`/admin/appliance-mappings?serial=${encodeURIComponent(booking.appliance.serialNumber)}`}>{booking.appliance.serialNumber}</Link> : [booking.productDetails?.brand, booking.productDetails?.modelNumber].filter(Boolean).join(" / ") || "—"}</td>
-            <td><span className="admin-badge admin-badge-ghost">{booking.status.replaceAll("_", " ")}</span>{booking.jobCompletion?.jobClosed === true && <small style={{ display: "block", color: "var(--admin-text-muted)", marginTop: 4 }}>Closed {dateLabel(String(booking.jobCompletion.jobClosedAt || ""))}</small>}</td>
-            <td><Link className="admin-btn admin-btn-secondary admin-btn-sm" href={`/admin/bookings/${encodeURIComponent(booking._id)}`}>Booking details</Link>{(booking.warranties?.length || 0) > 0 && <small style={{ display: "block", color: "var(--admin-text-muted)", marginTop: 4 }}>{booking.warranties?.length} warranty record(s)</small>}</td>
+            <td>
+              <span className="admin-badge" style={{ backgroundColor: statusBadgeColor(booking.status), color: "#fff", fontSize: 11, padding: "2px 8px", borderRadius: 4 }}>{booking.status.replaceAll("_", " ")}</span>
+              {booking.jobCompletion?.jobClosed === true && <small style={{ display: "block", color: "var(--admin-text-muted)", marginTop: 4 }}>Closed {dateLabel(String(booking.jobCompletion.jobClosedAt || ""))}</small>}
+            </td>
+            <td><Link className="admin-btn admin-btn-secondary admin-btn-sm" href={`/admin/bookings/${encodeURIComponent(booking._id)}`}>Booking details</Link></td>
           </tr>
           <tr><td colSpan={5}><CustomerBookingTimelineDetails booking={booking} /></td></tr>
         </Fragment>)}</tbody></table></div>}

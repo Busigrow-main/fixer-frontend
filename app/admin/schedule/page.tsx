@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/app/context/AuthContext";
+import { API_URL } from "@/app/config";
 import StaffSlotModal, { StaffSlotBooking } from "@/app/admin/components/StaffSlotModal";
 import {
   BOARD_HOURS,
@@ -11,8 +12,6 @@ import {
   istDateKey,
   timelinePlacement,
 } from "@/app/lib/admin-schedule";
-
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api/v1";
 
 type BoardBooking = StaffSlotBooking & {
   status: string;
@@ -100,8 +99,8 @@ export default function AdminSchedulePage() {
     setError("");
     try {
       const [scheduleRes, techRes] = await Promise.all([
-        fetch(`${API}/admin/schedule?date=${day}`, { headers: { Authorization: `Bearer ${token}` } }),
-        fetch(`${API}/admin/technicians`, { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(`${API_URL}/admin/schedule?date=${day}`, { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(`${API_URL}/admin/technicians`, { headers: { Authorization: `Bearer ${token}` } }),
       ]);
       if (!scheduleRes.ok) throw new Error("Could not load the schedule");
       const next: DaySchedule = await scheduleRes.json();
@@ -138,7 +137,7 @@ export default function AdminSchedulePage() {
     setActionBusy(true);
     setActionError("");
     try {
-      const res = await fetch(`${API}/admin/bookings/${booking._id}/status`, {
+      const res = await fetch(`${API_URL}/admin/bookings/${booking._id}/status`, {
         method: "PUT",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ status, ...(fixxerCode ? { fixxerCode } : {}) }),
@@ -159,7 +158,7 @@ export default function AdminSchedulePage() {
     setActionBusy(true);
     setActionError("");
     try {
-      const res = await fetch(`${API}/admin/ops/bookings/${booking._id}/pending-work`, {
+      const res = await fetch(`${API_URL}/admin/ops/bookings/${booking._id}/pending-work`, {
         method: "PUT",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ partsWait }),
@@ -430,7 +429,7 @@ export default function AdminSchedulePage() {
                       disabled={actionBusy}
                       onClick={() => setSlotModal({ booking: sel, mode: "reschedule" })}
                     >
-                      Change time
+                      Edit schedule
                     </button>
                   </>
                 )}
