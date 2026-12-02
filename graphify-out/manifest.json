@@ -678,10 +678,10 @@
     "semantic_hash": "777c163b7e35d5ea65abb76612273562"
   },
   "app/components/shop/detail/SparePartDetail.tsx": {
-    "mtime": 1794034593.8996968,
-    "seen": 1795686216.553903,
-    "ast_hash": "cd0f4f98717568daf0510d4dae99c9a6",
-    "semantic_hash": "cd0f4f98717568daf0510d4dae99c9a6"
+    "mtime": 1795940209.7254856,
+    "seen": 1795940351.560448,
+    "ast_hash": "aff30a47aea3bf7823dbcf0623634fc1",
+    "semantic_hash": ""
   },
   "app/components/shop/detail/SpecsGrid.tsx": {
     "mtime": 1793284908.2051075,
