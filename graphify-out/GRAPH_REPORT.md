@@ -1,17 +1,17 @@
-# Graph Report - fixer-frontend  (2026-11-29)
+# Graph Report - fixer-frontend  (2026-12-02)
 
 ## Corpus Check
-- 203 files · ~138,620 words
+- 205 files · ~138,824 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 7 file(s) not represented in the graph (top: (none) 3, .css 2, .log 1)
 
 ## Summary
-- 1025 nodes · 2445 edges · 56 communities (52 shown, 4 thin omitted)
+- 1029 nodes · 2450 edges · 55 communities (51 shown, 4 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 5 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f97e14f1`
+- Built from commit: `a135ea52`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -52,11 +52,10 @@
 - AdminOrdersList.tsx
 - offers/page.tsx
 - utils.ts
-- cart/page.tsx
+- OrderDetailsClient.tsx
 - checkout/page.tsx
 - ACDetailAccordion.tsx
 - ACProductOverview.tsx
-- OrderDetailsClient.tsx
 - ShopSearchDialog.tsx
 - ShopPartHelpForm.tsx
 - appliance-mappings/page.tsx
@@ -64,7 +63,7 @@
 - ACSpecsTable.tsx
 - scripts
 - ops/page.tsx
-- MobileBottomNav.tsx
+- Navbar.tsx
 - LeadFormModal.tsx
 - technicians/[id]/page.tsx
 - ComingSoonPage.tsx
@@ -82,40 +81,40 @@
 7. `useBooking()` - 27 edges
 8. `API_URL` - 26 edges
 9. `Footer()` - 25 edges
-10. `StaffSlotModal()` - 20 edges
+10. `ShopProductCard()` - 20 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `BookingContextType` --references--> `PendingBookingDraft`  [EXTRACTED]
+  app/context/BookingContext.tsx → app/lib/pending-booking.ts
 - `AdminFeedbackPage()` --calls--> `useAuth()`  [EXTRACTED]
   app/admin/feedback/page.tsx → app/context/AuthContext.tsx
 - `AdminOpsPage()` --calls--> `useAuth()`  [EXTRACTED]
   app/admin/ops/page.tsx → app/context/AuthContext.tsx
 - `AdminShopSettingsPage()` --calls--> `useAuth()`  [EXTRACTED]
   app/admin/shop-settings/page.tsx → app/context/AuthContext.tsx
-- `SparePartDetail()` --calls--> `QuantityAddToCart()`  [EXTRACTED]
-  app/components/shop/detail/SparePartDetail.tsx → app/components/shop/detail/QuantityAddToCart.tsx
-- `SparePartDetail()` --calls--> `SpecsGrid()`  [EXTRACTED]
-  app/components/shop/detail/SparePartDetail.tsx → app/components/shop/detail/SpecsGrid.tsx
+- `BookingDetailPage()` --calls--> `openJobSheet()`  [EXTRACTED]
+  app/admin/bookings/[id]/page.tsx → app/admin/utils/jobsheet.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (56 total, 4 thin omitted)
+## Communities (55 total, 4 thin omitted)
 
 ### Community 0 - "admin-schedule.ts"
 Cohesion: 0.06
-Nodes (71): AddPartModal(), catalogRupees(), formatRupees(), BookingDetailPage(), STATUSES, ManageVisitsModal(), TechOption, AdminBookingsPage() (+63 more)
+Nodes (73): AddPartModal(), catalogRupees(), formatRupees(), BookingDetailPage(), ManageVisitsModal(), TechOption, AdminBookingsPage(), FILTERS (+65 more)
 
 ### Community 1 - "ShopNavbar.tsx"
 Cohesion: 0.07
-Nodes (48): SHOP_PATHS, TRUST_POINTS, mergePages(), ShopAllProductsPage(), presentation, ShopApplianceCategories(), mobileTrust, ShopAppliancePromo() (+40 more)
+Nodes (46): SHOP_PATHS, TRUST_POINTS, mergePages(), ShopAllProductsPage(), presentation, ShopApplianceCategories(), mobileTrust, ShopAppliancePromo() (+38 more)
 
 ### Community 2 - "lucide-react"
-Cohesion: 0.06
-Nodes (50): ACDescriptionSections(), ACDescriptionSectionsProps, SectionHeading(), ServiceCard(), ACDetailStickyBarProps, ACMobileImageGalleryProps, ACFeatureList(), ACFeatureListProps (+42 more)
+Cohesion: 0.05
+Nodes (51): ACDescriptionSections(), ACDescriptionSectionsProps, SectionHeading(), ServiceCard(), ACDetailStickyBarProps, ACMobileImageGalleryProps, ACFeatureList(), ACFeatureListProps (+43 more)
 
 ### Community 3 - "ApplianceDetail.tsx"
 Cohesion: 0.06
-Nodes (52): sanitizeProductHtml(), Accordion(), Appliance, ApplianceDetail(), formatSpecValue(), humanizeKey(), inr(), InstallOption (+44 more)
+Nodes (53): sanitizeProductHtml(), Accordion(), Appliance, ApplianceDetail(), formatSpecValue(), humanizeKey(), inr(), InstallOption (+45 more)
 
 ### Community 4 - "SparePartsPage.tsx"
 Cohesion: 0.07
@@ -131,15 +130,15 @@ Nodes (24): ACTechnicalDescription(), ACTechnicalDescriptionProps, hasTechnicalD
 
 ### Community 7 - "LoginPageClient.tsx"
 Cohesion: 0.16
-Nodes (21): GoogleSignInButton(), Props, PendingBookingConfirmDialog(), Props, isValidPhone(), normalizePhone(), BOOKING_FLOW_SOURCE, clearPendingBookingDraft() (+13 more)
+Nodes (22): GoogleSignInButton(), Props, PendingBookingConfirmDialog(), Props, isValidPhone(), normalizePhone(), BOOKING_FLOW_SOURCE, clearPendingBookingDraft() (+14 more)
 
 ### Community 8 - "BookingForm.tsx"
-Cohesion: 0.12
-Nodes (24): BookingForm(), BookingFormProps, Choice(), fromISO(), getServiceNow(), iconFor(), IconInput(), isSlotAvailable() (+16 more)
+Cohesion: 0.07
+Nodes (35): BookingForm(), BookingFormProps, Choice(), fromISO(), getServiceNow(), iconFor(), IconInput(), isSlotAvailable() (+27 more)
 
 ### Community 9 - "react"
-Cohesion: 0.15
-Nodes (17): AppliancesSection(), NAV_LINKS, useBooking(), getServiceImage(), Service, SERVICE_IMAGES, SERVICES, SubCategory (+9 more)
+Cohesion: 0.25
+Nodes (10): getServiceImage(), dynamic, ServicesPage(), ServicesClient(), ServicesClientProps, BookRepairButton(), LazyMount(), ServiceDetail() (+2 more)
 
 ### Community 10 - "my-bookings/page.tsx"
 Cohesion: 0.16
@@ -150,12 +149,12 @@ Cohesion: 0.11
 Nodes (24): eslintConfig, devDependencies, eslint@^9, eslint-config-next@16.4.3, tailwindcss@^4, @tailwindcss/postcss@^4, @types/js-cookie@^3.0.6, @types/node@^20 (+16 more)
 
 ### Community 12 - "useAuth"
-Cohesion: 0.13
-Nodes (15): Lead, LeadsPage(), AdminPartHelpPage(), HelpRequest, STATUSES, ServiceablePincode, ServiceablePincodesPage(), BulkUploadPage() (+7 more)
+Cohesion: 0.14
+Nodes (14): Lead, LeadsPage(), AdminPartHelpPage(), HelpRequest, STATUSES, ServiceablePincode, ServiceablePincodesPage(), BulkUploadPage() (+6 more)
 
 ### Community 13 - "BookingContext.tsx"
-Cohesion: 0.14
-Nodes (16): BookingModal(), DESKTOP_POINTS, GoogleAuthProvider(), AuthProvider(), BookingContext, BookingContextType, BookingProvider(), CreatePartInquiryInput (+8 more)
+Cohesion: 0.29
+Nodes (6): BookingContext, BookingContextType, BookingProvider(), CreatePartInquiryInput, PartInquiry, PartInquiryItem
 
 ### Community 14 - "ShopMaintenanceGate.tsx"
 Cohesion: 0.18
@@ -170,12 +169,12 @@ Cohesion: 0.11
 Nodes (17): aliases, components, hooks, lib, ui, utils, iconLibrary, rsc (+9 more)
 
 ### Community 17 - "next"
-Cohesion: 0.12
-Nodes (7): APPLIANCE_CATEGORY_IMAGES, ApplianceCategory, ApplianceCategoryCardProps, SparePartsFilterProps, AC_SERVICE_IMAGE, nextConfig, next
+Cohesion: 0.20
+Nodes (3): SparePartsFilterProps, nextConfig, next
 
 ### Community 18 - "AuthContext.tsx"
-Cohesion: 0.19
-Nodes (9): AdminShopSettingsPage(), ShopSettings, LeadFormProps, LeadFormType, API_URL, AuthContext, AuthContextType, User (+1 more)
+Cohesion: 0.21
+Nodes (8): AdminShopSettingsPage(), ShopSettings, API_URL, AuthContext, AuthContextType, User, PartHelpRequest, ShopRequestsPage()
 
 ### Community 19 - "Navbar"
 Cohesion: 0.25
@@ -186,15 +185,15 @@ Cohesion: 0.17
 Nodes (8): IndiaMartHero(), SearchBar(), SearchBarProps, SearchSuggestion, SuggestionGroups, ApplianceTypeCategory, fetchSuggestions(), SparePart
 
 ### Community 21 - "dependencies"
-Cohesion: 0.13
-Nodes (15): dependencies, js-cookie@^3.0.5, lucide-react@^0.544.0, motion@^14.6.0, next@16.4.3, radix-ui@^1.8.1, react@19.2.4, react-dom@19.2.4 (+7 more)
+Cohesion: 0.15
+Nodes (13): dependencies, cn@^0.5.0, js-cookie@^3.0.5, lucide-react@^0.544.0, motion@^14.6.0, next@16.4.3, react@19.2.4, react-dom@19.2.4 (+5 more)
 
 ### Community 22 - "HeroOffersCarousel.tsx"
-Cohesion: 0.24
-Nodes (8): Hero(), TRUST_ITEMS, CAROUSEL_IMAGES, HeroOffersCarousel(), ApiOffer, getHomeOffers(), getShopOffers(), isSafeOfferHref()
+Cohesion: 0.33
+Nodes (5): CAROUSEL_IMAGES, ApiOffer, getHomeOffers(), getShopOffers(), isSafeOfferHref()
 
 ### Community 23 - "ShopDock.tsx"
-Cohesion: 0.30
+Cohesion: 0.27
 Nodes (11): DockButton(), DockItem, ShopDock(), ShopDockProps, Separator(), Tooltip(), TooltipContent(), TooltipProvider() (+3 more)
 
 ### Community 24 - "admin/layout.tsx"
@@ -206,12 +205,12 @@ Cohesion: 0.23
 Nodes (12): ACFilterDrawer(), CAPACITY_OPTIONS, ChoiceButton(), DEFAULT_FILTERS, FilterSection(), FilterState, getActiveFilterCount(), getFiltersFromParams() (+4 more)
 
 ### Community 26 - "app/page.tsx"
-Cohesion: 0.28
-Nodes (8): DifferenceSection(), POINTS, FloatingCallButton(), HomeShopSection(), InsuranceBanner(), ServicePickerSection(), SocialProofSection(), Home()
+Cohesion: 0.19
+Nodes (13): AppliancesSection(), DifferenceSection(), POINTS, FloatingCallButton(), Hero(), TRUST_ITEMS, HeroOffersCarousel(), HomeShopSection() (+5 more)
 
 ### Community 27 - "app/orders/page.tsx"
-Cohesion: 0.23
-Nodes (12): applianceProductHref(), date(), Filter, hasInstallation(), money(), Order, OrderItem, OrdersPage() (+4 more)
+Cohesion: 0.24
+Nodes (11): date(), Filter, hasInstallation(), money(), Order, OrderItem, OrdersPage(), orderSteps (+3 more)
 
 ### Community 28 - "ACFilterSidebar.tsx"
 Cohesion: 0.25
@@ -230,8 +229,8 @@ Cohesion: 0.33
 Nodes (8): AdminDashboardPage(), BookingSearchResult, DashboardStats, formatDate(), formatStatus(), inr(), RevenueBucket, statusClass()
 
 ### Community 32 - "cn"
-Cohesion: 0.25
-Nodes (6): Badge(), badgeVariants, class-variance-authority@^0.7.1, cn@^0.5.0, class-variance-authority, cn
+Cohesion: 0.50
+Nodes (4): Badge(), badgeVariants, class-variance-authority@^0.7.1, class-variance-authority
 
 ### Community 33 - "AdminOrdersList.tsx"
 Cohesion: 0.39
@@ -245,9 +244,9 @@ Nodes (7): AdminOffersPage(), campaignStatus(), dateTimeInput(), EMPTY_FORM, Fie
 Cohesion: 0.32
 Nodes (6): AdminSparePartsPage(), formatPrice(), clsx@^2.1.1, tailwind-merge@^3.5.0, clsx, tailwind-merge
 
-### Community 36 - "cart/page.tsx"
-Cohesion: 0.29
-Nodes (7): Cart, CartItem, CartPage(), Coupon, InstallOption, money(), Quote
+### Community 36 - "OrderDetailsClient.tsx"
+Cohesion: 0.17
+Nodes (14): Cart, CartItem, CartPage(), Coupon, InstallOption, money(), Quote, date() (+6 more)
 
 ### Community 37 - "checkout/page.tsx"
 Cohesion: 0.36
@@ -261,13 +260,9 @@ Nodes (7): AccordionItem(), AccordionItemProps, ACDetailAccordion(), ACDetailAcc
 Cohesion: 0.43
 Nodes (7): ACProductOverview(), ACProductOverviewProps, Benefit(), formatCurrency(), formatText(), Highlight(), toNumber()
 
-### Community 40 - "OrderDetailsClient.tsx"
-Cohesion: 0.39
-Nodes (6): date(), money(), Order, OrderDetailsClient(), Tracking, OrderDetailsPage()
-
 ### Community 41 - "ShopSearchDialog.tsx"
-Cohesion: 0.25
-Nodes (6): itemClass, PageItem, PAGES, ShopSearchDialogProps, cmdk@^1.1.1, cmdk
+Cohesion: 0.22
+Nodes (8): itemClass, PageItem, PAGES, ShopSearchDialog(), ShopSearchDialogProps, cn(), cmdk@^1.1.1, cmdk
 
 ### Community 42 - "ShopPartHelpForm.tsx"
 Cohesion: 0.36
@@ -293,13 +288,13 @@ Nodes (7): scripts, build, dev, lint, start, test, test:watch
 Cohesion: 0.33
 Nodes (5): AdminOpsPage(), emptyThresholds, OverdueRow, REASONS, Thresholds
 
-### Community 48 - "MobileBottomNav.tsx"
-Cohesion: 0.53
-Nodes (5): LINK_TABS, LinkTab(), MobileBottomNav(), MobileBottomNavProps, TabCell()
+### Community 48 - "Navbar.tsx"
+Cohesion: 0.13
+Nodes (14): APPLIANCE_CATEGORY_IMAGES, ApplianceCategory, ApplianceCategoryCardProps, LINK_TABS, LinkTab(), MobileBottomNav(), MobileBottomNavProps, TabCell() (+6 more)
 
 ### Community 49 - "LeadFormModal.tsx"
-Cohesion: 0.50
-Nodes (4): LeadForm(), LeadFormModal(), LeadFormModalProps, LeadFormType
+Cohesion: 0.32
+Nodes (6): LeadForm(), LeadFormProps, LeadFormType, LeadFormModal(), LeadFormModalProps, LeadFormType
 
 ### Community 50 - "technicians/[id]/page.tsx"
 Cohesion: 0.83
@@ -315,17 +310,17 @@ Nodes (3): optimizeCloudinaryUrl(), optimizeGalleryImages(), pickProductGalleryI
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `react` connect `react` to `admin-schedule.ts`, `ShopNavbar.tsx`, `lucide-react`, `ApplianceDetail.tsx`, `SparePartsPage.tsx`, `AdminOrderDetail.tsx`, `SparePartsEnquiryForm.tsx`, `LoginPageClient.tsx`, `BookingForm.tsx`, `my-bookings/page.tsx`, `package.json`, `useAuth`, `BookingContext.tsx`, `ShopMaintenanceGate.tsx`, `next`, `AuthContext.tsx`, `components/SearchBar.tsx`, `dependencies`, `HeroOffersCarousel.tsx`, `ShopDock.tsx`, `admin/layout.tsx`, `ACFilterDrawer.tsx`, `app/page.tsx`, `app/orders/page.tsx`, `ACFilterSidebar.tsx`, `admin/page.tsx`, `cn`, `AdminOrdersList.tsx`, `offers/page.tsx`, `utils.ts`, `cart/page.tsx`, `checkout/page.tsx`, `ACDetailAccordion.tsx`, `OrderDetailsClient.tsx`, `ShopSearchDialog.tsx`, `ShopPartHelpForm.tsx`, `appliance-mappings/page.tsx`, `feedback/page.tsx`, `ops/page.tsx`, `MobileBottomNav.tsx`, `LeadFormModal.tsx`, `technicians/[id]/page.tsx`?**
-  _High betweenness centrality (0.280) - this node is a cross-community bridge._
+- **Why does `react` connect `react` to `admin-schedule.ts`, `ShopNavbar.tsx`, `lucide-react`, `ApplianceDetail.tsx`, `SparePartsPage.tsx`, `AdminOrderDetail.tsx`, `SparePartsEnquiryForm.tsx`, `LoginPageClient.tsx`, `BookingForm.tsx`, `my-bookings/page.tsx`, `package.json`, `useAuth`, `BookingContext.tsx`, `ShopMaintenanceGate.tsx`, `next`, `AuthContext.tsx`, `components/SearchBar.tsx`, `dependencies`, `HeroOffersCarousel.tsx`, `ShopDock.tsx`, `admin/layout.tsx`, `ACFilterDrawer.tsx`, `app/page.tsx`, `app/orders/page.tsx`, `ACFilterSidebar.tsx`, `admin/page.tsx`, `cn`, `AdminOrdersList.tsx`, `offers/page.tsx`, `utils.ts`, `OrderDetailsClient.tsx`, `checkout/page.tsx`, `ACDetailAccordion.tsx`, `ShopSearchDialog.tsx`, `ShopPartHelpForm.tsx`, `appliance-mappings/page.tsx`, `feedback/page.tsx`, `ops/page.tsx`, `Navbar.tsx`, `LeadFormModal.tsx`, `technicians/[id]/page.tsx`?**
+  _High betweenness centrality (0.291) - this node is a cross-community bridge._
 - **Should `admin-schedule.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.05966386554621849 - nodes in this community are weakly interconnected._
-- **Why does `next` connect `next` to `admin-schedule.ts`, `ShopNavbar.tsx`, `lucide-react`, `ApplianceDetail.tsx`, `SparePartsPage.tsx`, `AdminOrderDetail.tsx`, `SparePartsEnquiryForm.tsx`, `LoginPageClient.tsx`, `BookingForm.tsx`, `react`, `my-bookings/page.tsx`, `package.json`, `useAuth`, `BookingContext.tsx`, `ShopMaintenanceGate.tsx`, `AuthContext.tsx`, `Navbar`, `components/SearchBar.tsx`, `dependencies`, `HeroOffersCarousel.tsx`, `ShopDock.tsx`, `admin/layout.tsx`, `ACFilterDrawer.tsx`, `app/page.tsx`, `app/orders/page.tsx`, `ACFilterSidebar.tsx`, `ACDetailDesktop.tsx`, `ACDetailMobile.tsx`, `admin/page.tsx`, `AdminOrdersList.tsx`, `utils.ts`, `cart/page.tsx`, `checkout/page.tsx`, `OrderDetailsClient.tsx`, `ShopSearchDialog.tsx`, `ShopPartHelpForm.tsx`, `appliance-mappings/page.tsx`, `ops/page.tsx`, `MobileBottomNav.tsx`, `technicians/[id]/page.tsx`?**
-  _High betweenness centrality (0.279) - this node is a cross-community bridge._
+  _Cohesion score 0.055669050051072526 - nodes in this community are weakly interconnected._
+- **Why does `next` connect `next` to `admin-schedule.ts`, `ShopNavbar.tsx`, `lucide-react`, `ApplianceDetail.tsx`, `SparePartsPage.tsx`, `AdminOrderDetail.tsx`, `SparePartsEnquiryForm.tsx`, `LoginPageClient.tsx`, `BookingForm.tsx`, `react`, `my-bookings/page.tsx`, `package.json`, `useAuth`, `ShopMaintenanceGate.tsx`, `AuthContext.tsx`, `Navbar`, `components/SearchBar.tsx`, `dependencies`, `HeroOffersCarousel.tsx`, `ShopDock.tsx`, `admin/layout.tsx`, `ACFilterDrawer.tsx`, `app/page.tsx`, `app/orders/page.tsx`, `ACFilterSidebar.tsx`, `ACDetailDesktop.tsx`, `ACDetailMobile.tsx`, `admin/page.tsx`, `AdminOrdersList.tsx`, `utils.ts`, `OrderDetailsClient.tsx`, `checkout/page.tsx`, `ShopSearchDialog.tsx`, `ShopPartHelpForm.tsx`, `appliance-mappings/page.tsx`, `ops/page.tsx`, `Navbar.tsx`, `technicians/[id]/page.tsx`?**
+  _High betweenness centrality (0.256) - this node is a cross-community bridge._
 - **Should `ShopNavbar.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.06774774774774775 - nodes in this community are weakly interconnected._
-- **Why does `lucide-react` connect `lucide-react` to `ShopNavbar.tsx`, `ApplianceDetail.tsx`, `SparePartsPage.tsx`, `SparePartsEnquiryForm.tsx`, `package.json`, `next`, `components/SearchBar.tsx`, `dependencies`, `ShopDock.tsx`, `ACFilterDrawer.tsx`, `app/orders/page.tsx`, `ACFilterSidebar.tsx`, `ACDetailDesktop.tsx`, `ACDetailMobile.tsx`, `cart/page.tsx`, `checkout/page.tsx`, `ACDetailAccordion.tsx`, `ACProductOverview.tsx`, `OrderDetailsClient.tsx`, `ShopSearchDialog.tsx`, `ShopPartHelpForm.tsx`, `ACSpecsTable.tsx`?**
-  _High betweenness centrality (0.121) - this node is a cross-community bridge._
+  _Cohesion score 0.0684931506849315 - nodes in this community are weakly interconnected._
+- **Why does `lucide-react` connect `lucide-react` to `ShopNavbar.tsx`, `ApplianceDetail.tsx`, `SparePartsPage.tsx`, `SparePartsEnquiryForm.tsx`, `package.json`, `next`, `AuthContext.tsx`, `components/SearchBar.tsx`, `dependencies`, `ShopDock.tsx`, `ACFilterDrawer.tsx`, `app/orders/page.tsx`, `ACFilterSidebar.tsx`, `ACDetailDesktop.tsx`, `ACDetailMobile.tsx`, `OrderDetailsClient.tsx`, `checkout/page.tsx`, `ACDetailAccordion.tsx`, `ACProductOverview.tsx`, `ShopSearchDialog.tsx`, `ShopPartHelpForm.tsx`, `ACSpecsTable.tsx`, `Navbar.tsx`?**
+  _High betweenness centrality (0.114) - this node is a cross-community bridge._
 - **Should `lucide-react` be split into smaller, more focused modules?**
-  _Cohesion score 0.05593561368209256 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.053313587560162905 - nodes in this community are weakly interconnected._
 - **Should `ApplianceDetail.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.05879917184265011 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.060455486542443065 - nodes in this community are weakly interconnected._
