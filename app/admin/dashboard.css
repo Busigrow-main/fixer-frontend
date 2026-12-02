@@ -112,7 +112,10 @@ html[data-admin-theme="dark"] .dash,
   background: var(--admin-surface);
   color: var(--admin-text);
   text-decoration: none;
-  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    transform 0.18s ease;
 }
 
 .dash-action:hover {
@@ -434,25 +437,47 @@ html[data-admin-theme="dark"] .dash-reason.reason-overdue_visit,
 
 .dash-skeleton {
   border-radius: var(--dash-radius);
-  background: linear-gradient(90deg, var(--admin-surface-2), var(--admin-surface-3), var(--admin-surface-2));
+  background: linear-gradient(
+    90deg,
+    var(--admin-surface-2),
+    var(--admin-surface-3),
+    var(--admin-surface-2)
+  );
   background-size: 200% 100%;
   animation: dash-shimmer 1.4s ease-in-out infinite;
 }
 
-.dash-skeleton-title { height: 56px; width: min(420px, 100%); }
-.dash-skeleton-strip { height: 124px; }
-.dash-skeleton-panel { height: 320px; }
-.dash-skeleton-rows { height: 200px; }
+.dash-skeleton-title {
+  height: 56px;
+  width: min(420px, 100%);
+}
+.dash-skeleton-strip {
+  height: 124px;
+}
+.dash-skeleton-panel {
+  height: 320px;
+}
+.dash-skeleton-rows {
+  height: 200px;
+}
 
 @keyframes dash-shimmer {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dash-skeleton { animation: none; }
+  .dash-skeleton {
+    animation: none;
+  }
   .dash-action,
-  .dash-action:hover { transform: none; }
+  .dash-action:hover {
+    transform: none;
+  }
 }
 
 .dash-error {
@@ -732,7 +757,9 @@ html[data-admin-theme="dark"] .dash-reason.reason-overdue_visit,
   border: 1px solid var(--admin-border);
   background: var(--admin-surface-2);
   color: var(--admin-text-muted);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .dash-search:focus-within {

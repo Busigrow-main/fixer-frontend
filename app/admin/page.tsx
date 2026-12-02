@@ -165,7 +165,9 @@ function count(n?: number) {
 }
 
 function humanStatus(status?: string) {
-  const s = String(status || "PENDING").replace(/_/g, " ").toLowerCase();
+  const s = String(status || "PENDING")
+    .replace(/_/g, " ")
+    .toLowerCase();
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
@@ -208,7 +210,12 @@ function Icon({ name }: { name: string }) {
   );
 }
 
-function PanelHead({ title, meta, href, linkLabel = "Open" }: {
+function PanelHead({
+  title,
+  meta,
+  href,
+  linkLabel = "Open",
+}: {
   title: string;
   meta?: string;
   href?: string;
@@ -228,7 +235,15 @@ function PanelHead({ title, meta, href, linkLabel = "Open" }: {
   );
 }
 
-function StatusMix({ title, data, total }: { title: string; data: Record<string, number>; total: number }) {
+function StatusMix({
+  title,
+  data,
+  total,
+}: {
+  title: string;
+  data: Record<string, number>;
+  total: number;
+}) {
   const entries = Object.entries(data || {})
     .filter(([, n]) => n > 0)
     .sort((a, b) => b[1] - a[1]);
@@ -299,7 +314,10 @@ export default function AdminDashboardPage() {
       getJson<DashboardStats>("/admin/dashboard", token),
       getJson<{ data: OpsRow[]; total: number }>("/admin/ops/overdue", token),
       getJson<DaySchedule>(`/admin/schedule?date=${today}`, token),
-      getJson<{ data: FollowUp[]; total: number }>("/admin/feedback-follow-ups?status=OPEN&limit=5", token),
+      getJson<{ data: FollowUp[]; total: number }>(
+        "/admin/feedback-follow-ups?status=OPEN&limit=5",
+        token,
+      ),
     ]).then(([s, o, sc, f]) => {
       if (cancelled) return;
       const errors: string[] = [];
@@ -326,7 +344,10 @@ export default function AdminDashboardPage() {
     const from = new Date();
     if (bookingDatePreset === "last-week") from.setDate(from.getDate() - 7);
     else from.setMonth(from.getMonth() - 1);
-    return { fromDate: from.toISOString().slice(0, 10), toDate: new Date().toISOString().slice(0, 10) };
+    return {
+      fromDate: from.toISOString().slice(0, 10),
+      toDate: new Date().toISOString().slice(0, 10),
+    };
   }, [bookingDatePreset, bookingFromDate, bookingToDate]);
 
   useEffect(() => {
@@ -428,7 +449,9 @@ export default function AdminDashboardPage() {
       key: "unassigned",
       label: "Waiting for a technician",
       value: unassignedCount,
-      hint: unassignedCount ? "Assign before the customer chases" : "Every booking has a technician",
+      hint: unassignedCount
+        ? "Assign before the customer chases"
+        : "Every booking has a technician",
       href: "/admin/bookings?status=NEEDS_ASSIGNMENT",
       icon: "person_search",
       tone: "red",
@@ -471,10 +494,16 @@ export default function AdminDashboardPage() {
   const todayUnassigned = schedule?.unassigned?.length ?? 0;
 
   const recentBookings = [...(stats.bookings.recent || [])]
-    .sort((a, b) => new Date(String(b.createdAt || 0)).getTime() - new Date(String(a.createdAt || 0)).getTime())
+    .sort(
+      (a, b) =>
+        new Date(String(b.createdAt || 0)).getTime() - new Date(String(a.createdAt || 0)).getTime(),
+    )
     .slice(0, 6);
   const recentAppliance = [...(stats.orders.recentAppliance || [])]
-    .sort((a, b) => new Date(String(b.createdAt || 0)).getTime() - new Date(String(a.createdAt || 0)).getTime())
+    .sort(
+      (a, b) =>
+        new Date(String(b.createdAt || 0)).getTime() - new Date(String(a.createdAt || 0)).getTime(),
+    )
     .slice(0, 6);
 
   const revenue = stats.revenue;
@@ -506,7 +535,8 @@ export default function AdminDashboardPage() {
             {actionTotal === 0
               ? "Nothing is waiting on you right now."
               : `${count(actionTotal)} ${actionTotal === 1 ? "thing needs" : "things need"} action.`}{" "}
-            {schedule && `${count(todayJobs)} staff ${todayJobs === 1 ? "job" : "jobs"} on today's board.`}
+            {schedule &&
+              `${count(todayJobs)} staff ${todayJobs === 1 ? "job" : "jobs"} on today's board.`}
           </p>
         </div>
         <div className="dash-top-tools">
@@ -636,13 +666,20 @@ export default function AdminDashboardPage() {
                   <ul>
                     {tech.bookings.map((job) => (
                       <li key={job._id}>
-                        <Link href={`/admin/bookings/${job._id}`} className={`dash-job status-${job.status.toLowerCase()}${job.opsPartsWait ? " is-parts-wait" : ""}`}>
+                        <Link
+                          href={`/admin/bookings/${job._id}`}
+                          className={`dash-job status-${job.status.toLowerCase()}${job.opsPartsWait ? " is-parts-wait" : ""}`}
+                        >
                           <span className="dash-job-time dash-num">
                             {formatIstRange(job.scheduledStart, job.scheduledEnd)}
                           </span>
                           <span className="dash-job-name">{serviceName(job.serviceId)}</span>
                           <span className="dash-job-status">
-                            {job.opsPartsWait ? "Parts wait" : job.overflow ? "Past 9 PM" : JOB_STATUS_LABEL[job.status] || humanStatus(job.status)}
+                            {job.opsPartsWait
+                              ? "Parts wait"
+                              : job.overflow
+                                ? "Past 9 PM"
+                                : JOB_STATUS_LABEL[job.status] || humanStatus(job.status)}
                           </span>
                         </Link>
                       </li>
@@ -652,7 +689,8 @@ export default function AdminDashboardPage() {
               ))}
               {idleTechs > 0 && (
                 <p className="dash-board-foot">
-                  {idleTechs} staff {idleTechs === 1 ? "technician has" : "technicians have"} nothing slotted.
+                  {idleTechs} staff {idleTechs === 1 ? "technician has" : "technicians have"}{" "}
+                  nothing slotted.
                 </p>
               )}
             </div>
@@ -682,20 +720,28 @@ export default function AdminDashboardPage() {
             <ul className="dash-list">
               {followUps.data.map((f) => {
                 const user = f.feedbackId?.userId;
-                const overdue = f.dueDate && loadedAt && new Date(f.dueDate).getTime() < loadedAt.getTime();
+                const overdue =
+                  f.dueDate && loadedAt && new Date(f.dueDate).getTime() < loadedAt.getTime();
                 return (
                   <li key={f._id}>
                     <Link href="/admin/feedback" className="dash-row">
-                      <span className="dash-rating dash-num" aria-label={`Rated ${f.feedbackId?.rating ?? "?"} of 5`}>
+                      <span
+                        className="dash-rating dash-num"
+                        aria-label={`Rated ${f.feedbackId?.rating ?? "?"} of 5`}
+                      >
                         {f.feedbackId?.rating ?? "?"}
                         <Icon name="star" />
                       </span>
                       <span className="dash-row-main">
                         <strong>{user?.fullName || user?.phone || "Customer"}</strong>
-                        <span className="dash-clamp">{f.feedbackId?.comment || "No comment left"}</span>
+                        <span className="dash-clamp">
+                          {f.feedbackId?.comment || "No comment left"}
+                        </span>
                       </span>
                       <span className={`dash-age dash-num${overdue ? " is-late" : ""}`}>
-                        {f.dueDate ? `${overdue ? "Late · " : "Due "}${shortDate(f.dueDate)}` : "No due date"}
+                        {f.dueDate
+                          ? `${overdue ? "Late · " : "Due "}${shortDate(f.dueDate)}`
+                          : "No due date"}
                       </span>
                     </Link>
                   </li>
@@ -708,7 +754,9 @@ export default function AdminDashboardPage() {
         <section className={panel(empty.earnings)}>
           <PanelHead title="Service earnings" meta="Fixxer share after technician payout" />
           {empty.earnings || !revenue ? (
-            <p className="dash-empty-line">{revenue ? "No collections this month yet." : "Earnings aren't available."}</p>
+            <p className="dash-empty-line">
+              {revenue ? "No collections this month yet." : "Earnings aren't available."}
+            </p>
           ) : (
             <>
               <dl className="dash-money">
@@ -717,7 +765,8 @@ export default function AdminDashboardPage() {
                     <dt>{label}</dt>
                     <dd className="dash-money-main dash-num">{inr(bucket.fixxerNet)}</dd>
                     <dd className="dash-money-sub dash-num">
-                      {bucket.collections} {bucket.collections === 1 ? "job" : "jobs"} · {inr(bucket.customerTotal)} collected
+                      {bucket.collections} {bucket.collections === 1 ? "job" : "jobs"} ·{" "}
+                      {inr(bucket.customerTotal)} collected
                     </dd>
                   </div>
                 ))}
@@ -730,16 +779,24 @@ export default function AdminDashboardPage() {
                       <tr>
                         <th scope="col">Job</th>
                         <th scope="col">When</th>
-                        <th scope="col" className="num">Paid</th>
-                        <th scope="col" className="num">Fixxer</th>
-                        <th scope="col" className="num">Tech</th>
+                        <th scope="col" className="num">
+                          Paid
+                        </th>
+                        <th scope="col" className="num">
+                          Fixxer
+                        </th>
+                        <th scope="col" className="num">
+                          Tech
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
                       {revenue.recent.slice(0, 5).map((row) => (
                         <tr key={row.bookingId}>
                           <td>
-                            <Link href={`/admin/bookings/${row.bookingId}`}>{shortId(row.bookingId)}</Link>
+                            <Link href={`/admin/bookings/${row.bookingId}`}>
+                              {shortId(row.bookingId)}
+                            </Link>
                           </td>
                           <td className="muted">{shortDate(row.collectedAt)}</td>
                           <td className="num">{inr(row.customerTotal)}</td>
@@ -771,7 +828,8 @@ export default function AdminDashboardPage() {
                       <span className="dash-row-main">
                         <strong>{serviceName(b.serviceId)}</strong>
                         <span>
-                          {b.userId?.fullName || b.userId?.phone || b.contactPhone || "Customer"} · {shortDate(b.createdAt)}
+                          {b.userId?.fullName || b.userId?.phone || b.contactPhone || "Customer"} ·{" "}
+                          {shortDate(b.createdAt)}
                         </span>
                       </span>
                       <span className={badgeClass(b.status)}>{humanStatus(b.status)}</span>
@@ -784,7 +842,11 @@ export default function AdminDashboardPage() {
         </section>
 
         <section className={panel(empty.appliance)}>
-          <PanelHead title="Appliance enquiries" href="/admin/appliance-orders" linkLabel="All enquiries" />
+          <PanelHead
+            title="Appliance enquiries"
+            href="/admin/appliance-orders"
+            linkLabel="All enquiries"
+          />
           {recentAppliance.length === 0 ? (
             <p className="dash-empty-line">No appliance enquiries yet.</p>
           ) : (
@@ -795,9 +857,12 @@ export default function AdminDashboardPage() {
                   <li key={id}>
                     <Link href={`/admin/appliance-orders/${id}`} className="dash-row">
                       <span className="dash-row-main">
-                        <strong>{o.applianceItem?.name || o.applianceItem?.title || "Appliance enquiry"}</strong>
+                        <strong>
+                          {o.applianceItem?.name || o.applianceItem?.title || "Appliance enquiry"}
+                        </strong>
                         <span>
-                          {o.userId?.fullName || o.contactData?.name || "Customer"} · {shortDate(o.createdAt)}
+                          {o.userId?.fullName || o.contactData?.name || "Customer"} ·{" "}
+                          {shortDate(o.createdAt)}
                         </span>
                       </span>
                       <span className={badgeClass(o.status)}>{humanStatus(o.status)}</span>
@@ -814,7 +879,9 @@ export default function AdminDashboardPage() {
         <header className="dash-panel-head">
           <h2 id="dash-lookup-title">Find a booking</h2>
           <span className="dash-panel-meta">
-            {bookingLoading ? "Searching…" : `${count(bookingTotal)} ${bookingTotal === 1 ? "match" : "matches"}`}
+            {bookingLoading
+              ? "Searching…"
+              : `${count(bookingTotal)} ${bookingTotal === 1 ? "match" : "matches"}`}
           </span>
         </header>
         <div className="dash-lookup">
@@ -847,7 +914,11 @@ export default function AdminDashboardPage() {
               </button>
             ))}
             {filtersActive && (
-              <button type="button" className="dash-chip dash-chip-clear" onClick={clearBookingFilters}>
+              <button
+                type="button"
+                className="dash-chip dash-chip-clear"
+                onClick={clearBookingFilters}
+              >
                 Clear
               </button>
             )}
@@ -913,11 +984,15 @@ export default function AdminDashboardPage() {
                       <Link href={`/admin/bookings/${b._id}`} className="strong">
                         {shortId(b._id, 8)}
                       </Link>
-                      {b.jobDetails?.invoiceNumber && <span className="sub">{b.jobDetails.invoiceNumber}</span>}
+                      {b.jobDetails?.invoiceNumber && (
+                        <span className="sub">{b.jobDetails.invoiceNumber}</span>
+                      )}
                     </td>
                     <td>
                       {b.userId?.fullName || "Customer"}
-                      <span className="sub dash-num">{b.userId?.phone || b.contactPhone || "No number"}</span>
+                      <span className="sub dash-num">
+                        {b.userId?.phone || b.contactPhone || "No number"}
+                      </span>
                     </td>
                     <td>{serviceName(b.serviceId)}</td>
                     <td className="muted dash-num">{b.productDetails?.serialNumber || "—"}</td>
@@ -964,7 +1039,11 @@ export default function AdminDashboardPage() {
       <section className="dash-panel">
         <PanelHead title="Business at a glance" />
         <div className="dash-grid-2 dash-mixes">
-          <StatusMix title="Service bookings" data={stats.bookings.byStatus} total={stats.bookings.total} />
+          <StatusMix
+            title="Service bookings"
+            data={stats.bookings.byStatus}
+            total={stats.bookings.total}
+          />
           <StatusMix title="Part orders" data={stats.orders.byStatus} total={stats.orders.total} />
         </div>
         <dl className="dash-facts">
