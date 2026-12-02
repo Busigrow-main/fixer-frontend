@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
@@ -95,7 +95,7 @@ export default function AdminBookingsPage() {
   const limit = 15;
   const totalPages = Math.ceil(total / limit);
 
-  const fetchBookings = async () => {
+  const fetchBookings = useCallback(async () => {
     if (!token) return;
 
     setLoading(true);
@@ -160,7 +160,19 @@ export default function AdminBookingsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [
+    token,
+    page,
+    limit,
+    status,
+    search,
+    datePreset,
+    fromDate,
+    toDate,
+    setBookings,
+    setTotal,
+    setLoading,
+  ]);
 
   const fetchTechnicians = async () => {
     if (!token) return;
@@ -185,18 +197,19 @@ export default function AdminBookingsPage() {
   };
 
   useEffect(() => {
-    if (!token) return;
+    void fetchBookings();
+  }, [fetchBookings]);
 
-    fetchBookings();
-  }, [
-    token,
-    page,
-    status,
-    search,
-    datePreset,
-    fromDate,
-    toDate,
-  ]);
+  useEffect(() => {
+    const refreshOnHistoryNavigation = () => {
+      void fetchBookings();
+    };
+    window.addEventListener("popstate", refreshOnHistoryNavigation);
+
+    return () => {
+      window.removeEventListener("popstate", refreshOnHistoryNavigation);
+    };
+  }, [fetchBookings]);
 
   useEffect(() => {
     if (!token) return;

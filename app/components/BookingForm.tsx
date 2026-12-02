@@ -3,11 +3,16 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/app/context/AuthContext";
 import { useBooking } from "@/app/context/BookingContext";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { API_URL } from "@/app/config";
 import { getServices, type ApiService } from "@/app/lib/services-api";
 import { isValidPhone } from "@/app/lib/auth";
 import { APPLIANCE_BRANDS, OTHER_BRAND } from "@/app/lib/appliance-brands";
+import {
+  BOOKING_FLOW_SOURCE,
+  clearPendingBookingDraft,
+  savePendingBookingDraft,
+} from "@/app/lib/pending-booking";
 
 interface BookingFormProps {
   initialServiceSlug?: string;
@@ -185,7 +190,8 @@ export default function BookingForm({
   onSuccess,
   className = "",
 }: BookingFormProps) {
-  const { user, token, continueWithPhone, refreshUser } = useAuth();
+  const { user, token, refreshUser } = useAuth();
+  const pathname = usePathname();
   const router = useRouter();
   const { resumeDraft, clearResumeDraft } = useBooking();
 
@@ -214,6 +220,7 @@ export default function BookingForm({
   const [error, setError] = useState("");
   const errorRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
+  const resumedPendingDraft = useRef(false);
 
   const serviceNow = getServiceNow();
   const minVisitDate = serviceNow.date;
@@ -259,6 +266,7 @@ export default function BookingForm({
 
   useEffect(() => {
     if (!resumeDraft || services.length === 0) return;
+    resumedPendingDraft.current = true;
     const initialService = initialServiceSlug ? services.find((s) => s.slug === initialServiceSlug) : null;
     const resolvedServiceId = initialService ? initialService._id : resumeDraft.serviceId;
     const restoreSub = !initialService || resumeDraft.serviceId === initialService._id;
@@ -373,23 +381,52 @@ export default function BookingForm({
 
     setError("");
     setIsSubmitting(true);
-    let authToken = token;
 
     try {
-      if (!user || !authToken) authToken = await continueWithPhone(formData.phone, formData.name);
+      const description =
+        [
+          formData.acType ? `AC type: ${formData.acType}` : "",
+          formData.description,
+        ]
+          .filter(Boolean)
+          .join("\n") || undefined;
+
+      if (!user || !token) {
+        savePendingBookingDraft({
+          serviceId: formData.serviceId,
+          subCategoryId: formData.subCategoryId,
+          serviceSlug: selectedService?.slug,
+          serviceName: selectedService?.name,
+          subCategoryName: selectedSub?.name,
+          priceLabel: selectedSub?.price,
+          name: formData.name.trim(),
+          phone: formData.phone,
+          brand: resolvedBrand,
+          zip: formData.zip.trim(),
+          address: formData.address.trim(),
+          description: description || "",
+          preferredVisitDate: formData.preferredVisitDate || undefined,
+          preferredVisitSlot: formData.preferredVisitSlot || undefined,
+          returnPath: pathname || "/",
+        });
+        const params = new URLSearchParams({
+          source: BOOKING_FLOW_SOURCE,
+          redirect: "/my-bookings",
+        });
+        router.push(`/login?${params.toString()}`);
+        return;
+      }
 
       const res = await fetch(`${API_URL}/bookings`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           serviceId: formData.serviceId,
           subCategoryId: formData.subCategoryId,
           contactPhone: formData.phone,
           productDetails: { brand: resolvedBrand },
           addressData: { zip: formData.zip.trim(), text: formData.address },
-          description: [formData.acType ? `AC type: ${formData.acType}` : "", formData.description]
-            .filter(Boolean)
-            .join("\n") || undefined,
+          description,
           ...(formData.preferredVisitDate ? { preferredVisitDate: formData.preferredVisitDate } : {}),
           ...(formData.preferredVisitSlot ? { preferredVisitSlot: formData.preferredVisitSlot } : {}),
         }),
@@ -404,6 +441,7 @@ export default function BookingForm({
         await refreshUser();
       }
 
+      if (resumedPendingDraft.current) clearPendingBookingDraft();
       setIsSuccess(true);
       if (onSuccess) setTimeout(onSuccess, 10000);
     } catch (err: unknown) {

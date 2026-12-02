@@ -4,6 +4,7 @@ import {
   formatScheduleLabel,
   formatVisitSlot,
   getCustomerStatusView,
+  getCustomerDisplayAmount,
   statusToneClasses,
 } from "./customer-booking";
 
@@ -91,6 +92,16 @@ describe("customer-booking helpers", () => {
       });
       expect(summary.displayLabel).toBe("Current total");
       expect(summary.totalAmount).toBe(349);
+    });
+
+    it("shows the recalculated total after an admin changes the service price", () => {
+      const summary = buildCustomerPricingSummary({
+        estimatedAmount: 499,
+        invoiceData: { serviceTotal: 700, partsTotal: 0, totalAmount: 826 },
+      });
+
+      expect(summary.displayLabel).toBe("Current total");
+      expect(getCustomerDisplayAmount(summary)).toBe(826);
     });
 
     it("marks unpaid incomplete bookings as estimated even without estimate field", () => {

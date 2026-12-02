@@ -12,6 +12,7 @@ import {
   buildCustomerPricingSummary,
   formatInr,
   formatScheduleLabel,
+  getCustomerDisplayAmount,
   getCustomerStatusView,
   statusToneClasses,
 } from "@/app/lib/customer-booking";
@@ -847,14 +848,16 @@ function RepairBookingCard({
   const showAmount =
     pricing.estimatedAmount > 0 || pricing.totalAmount > 0;
 
-  const displayAmount =
-    pricing.isFinal || pricing.hasExtras
-      ? pricing.totalAmount
-      : pricing.estimatedAmount || pricing.serviceTotal;
+  const displayAmount = getCustomerDisplayAmount(pricing);
 
   const partsList = booking.isWarrantyClaim
     ? booking.originalParts
     : booking.installedParts;
+  const partWarranties = (booking.installedParts || []).filter(
+    (part: any) =>
+      Number(part.warrantyMonths) > 0 ||
+      (part.warrantyStatus && part.warrantyStatus !== "NONE"),
+  );
 
   const hasParts =
     (booking.installedParts?.length ?? 0) > 0 ||
@@ -1001,8 +1004,8 @@ function RepairBookingCard({
                 }
               >
                 {warranty
-                  ? `Warranty ${warranty.label}`
-                  : `${booking.jobDetails?.warrantyPeriod || "60 Days"} Service warranty included`}
+                  ? `Labour warranty · ${booking.jobDetails?.warrantyPeriod || "60 Days"} · ${warranty.label}`
+                  : `${booking.jobDetails?.warrantyPeriod || "60 Days"} labour warranty included`}
               </span>
 
               <Link
@@ -1012,6 +1015,26 @@ function RepairBookingCard({
                 Policy
               </Link>
             </span>
+            {partWarranties.length > 0 ? (
+              <div className="mt-1 basis-full space-y-1 text-xs text-zinc-600">
+                <p className="font-semibold text-zinc-700">Part warranties</p>
+                {partWarranties.map((part: any) => (
+                  <p key={part.usageId}>
+                    {part.partName}:{" "}
+                    {Number(part.warrantyMonths) > 0
+                      ? `${part.warrantyMonths}-month warranty`
+                      : "Part warranty"}
+                    {" · "}
+                    {part.covered
+                      ? "Active"
+                      : String(part.warrantyStatus || "NONE").toLowerCase()}
+                    {part.warrantyEnd
+                      ? ` · until ${formatDate(part.warrantyEnd)}`
+                      : ""}
+                  </p>
+                ))}
+              </div>
+            ) : null}
           </MetaRow>
         </div>
 
@@ -1027,7 +1050,7 @@ function RepairBookingCard({
                     <span>Base service</span>
                     <span className="font-medium text-zinc-900">
                       {formatInr(
-                        pricing.serviceTotal || pricing.estimatedAmount,
+                        pricing.serviceTotal,
                       )}
                     </span>
                   </div>
