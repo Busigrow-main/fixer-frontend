@@ -1,5 +1,7 @@
 {
   "13": "BookingContext.tsx",
+  "31": "admin/page.tsx",
   "36": "OrderDetailsClient.tsx",
-  "48": "Navbar.tsx"
+  "37": "config.ts",
+  "48": "MobileBottomNav.tsx"
 }
