@@ -36,11 +36,7 @@ export function savePendingBookingDraft(draft: Omit<PendingBookingDraft, "versio
     ...draft,
     savedAt: new Date().toISOString(),
   };
-  try {
-    window.sessionStorage.setItem(PENDING_BOOKING_STORAGE_KEY, JSON.stringify(payload));
-  } catch {
-    // quota / private mode
-  }
+  window.sessionStorage.setItem(PENDING_BOOKING_STORAGE_KEY, JSON.stringify(payload));
 }
 
 export function loadPendingBookingDraft(): PendingBookingDraft | null {

@@ -111,6 +111,13 @@ export type CustomerPricingSummary = {
   displayLabel: "Estimated" | "Current total" | "Final";
 };
 
+export function getCustomerDisplayAmount(pricing: CustomerPricingSummary): number {
+  if (pricing.isFinal || pricing.displayLabel === "Current total") {
+    return pricing.totalAmount;
+  }
+  return pricing.estimatedAmount || pricing.serviceTotal;
+}
+
 export function buildCustomerPricingSummary(booking: {
   estimatedAmount?: number;
   invoiceData?: {
