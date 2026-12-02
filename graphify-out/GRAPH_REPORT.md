@@ -1,17 +1,17 @@
-# Graph Report - fixer-frontend  (2026-11-26)
+# Graph Report - fixer-frontend  (2026-11-29)
 
 ## Corpus Check
-- 203 files · ~138,619 words
+- 203 files · ~138,620 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 7 file(s) not represented in the graph (top: (none) 3, .css 2, .log 1)
 
 ## Summary
-- 1025 nodes · 2453 edges · 56 communities (52 shown, 4 thin omitted)
+- 1025 nodes · 2445 edges · 56 communities (52 shown, 4 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 5 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6ca5d78b`
+- Built from commit: `f97e14f1`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -77,7 +77,7 @@
 2. `next` - 85 edges
 3. `useAuth()` - 81 edges
 4. `lucide-react` - 50 edges
-5. `ShopNavbar()` - 31 edges
+5. `ShopNavbar()` - 30 edges
 6. `Navbar()` - 28 edges
 7. `useBooking()` - 27 edges
 8. `API_URL` - 26 edges
@@ -91,10 +91,10 @@
   app/admin/ops/page.tsx → app/context/AuthContext.tsx
 - `AdminShopSettingsPage()` --calls--> `useAuth()`  [EXTRACTED]
   app/admin/shop-settings/page.tsx → app/context/AuthContext.tsx
-- `AdminApplianceMappingsContent()` --calls--> `useAuth()`  [EXTRACTED]
-  app/admin/appliance-mappings/page.tsx → app/context/AuthContext.tsx
-- `AdminApplianceOrderDetailPage()` --calls--> `AdminOrderDetail()`  [EXTRACTED]
-  app/admin/appliance-orders/[id]/page.tsx → app/admin/components/AdminOrderDetail.tsx
+- `SparePartDetail()` --calls--> `QuantityAddToCart()`  [EXTRACTED]
+  app/components/shop/detail/SparePartDetail.tsx → app/components/shop/detail/QuantityAddToCart.tsx
+- `SparePartDetail()` --calls--> `SpecsGrid()`  [EXTRACTED]
+  app/components/shop/detail/SparePartDetail.tsx → app/components/shop/detail/SpecsGrid.tsx
 
 ## Import Cycles
 - None detected.
@@ -316,16 +316,16 @@ Nodes (3): optimizeCloudinaryUrl(), optimizeGalleryImages(), pickProductGalleryI
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `react` connect `react` to `admin-schedule.ts`, `ShopNavbar.tsx`, `lucide-react`, `ApplianceDetail.tsx`, `SparePartsPage.tsx`, `AdminOrderDetail.tsx`, `SparePartsEnquiryForm.tsx`, `LoginPageClient.tsx`, `BookingForm.tsx`, `my-bookings/page.tsx`, `package.json`, `useAuth`, `BookingContext.tsx`, `ShopMaintenanceGate.tsx`, `next`, `AuthContext.tsx`, `components/SearchBar.tsx`, `dependencies`, `HeroOffersCarousel.tsx`, `ShopDock.tsx`, `admin/layout.tsx`, `ACFilterDrawer.tsx`, `app/page.tsx`, `app/orders/page.tsx`, `ACFilterSidebar.tsx`, `admin/page.tsx`, `cn`, `AdminOrdersList.tsx`, `offers/page.tsx`, `utils.ts`, `cart/page.tsx`, `checkout/page.tsx`, `ACDetailAccordion.tsx`, `OrderDetailsClient.tsx`, `ShopSearchDialog.tsx`, `ShopPartHelpForm.tsx`, `appliance-mappings/page.tsx`, `feedback/page.tsx`, `ops/page.tsx`, `MobileBottomNav.tsx`, `LeadFormModal.tsx`, `technicians/[id]/page.tsx`?**
-  _High betweenness centrality (0.285) - this node is a cross-community bridge._
+  _High betweenness centrality (0.280) - this node is a cross-community bridge._
 - **Should `admin-schedule.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.05966386554621849 - nodes in this community are weakly interconnected._
 - **Why does `next` connect `next` to `admin-schedule.ts`, `ShopNavbar.tsx`, `lucide-react`, `ApplianceDetail.tsx`, `SparePartsPage.tsx`, `AdminOrderDetail.tsx`, `SparePartsEnquiryForm.tsx`, `LoginPageClient.tsx`, `BookingForm.tsx`, `react`, `my-bookings/page.tsx`, `package.json`, `useAuth`, `BookingContext.tsx`, `ShopMaintenanceGate.tsx`, `AuthContext.tsx`, `Navbar`, `components/SearchBar.tsx`, `dependencies`, `HeroOffersCarousel.tsx`, `ShopDock.tsx`, `admin/layout.tsx`, `ACFilterDrawer.tsx`, `app/page.tsx`, `app/orders/page.tsx`, `ACFilterSidebar.tsx`, `ACDetailDesktop.tsx`, `ACDetailMobile.tsx`, `admin/page.tsx`, `AdminOrdersList.tsx`, `utils.ts`, `cart/page.tsx`, `checkout/page.tsx`, `OrderDetailsClient.tsx`, `ShopSearchDialog.tsx`, `ShopPartHelpForm.tsx`, `appliance-mappings/page.tsx`, `ops/page.tsx`, `MobileBottomNav.tsx`, `technicians/[id]/page.tsx`?**
-  _High betweenness centrality (0.246) - this node is a cross-community bridge._
+  _High betweenness centrality (0.279) - this node is a cross-community bridge._
 - **Should `ShopNavbar.tsx` be split into smaller, more focused modules?**
   _Cohesion score 0.06774774774774775 - nodes in this community are weakly interconnected._
-- **Why does `useAuth()` connect `useAuth` to `admin-schedule.ts`, `ShopNavbar.tsx`, `ApplianceDetail.tsx`, `AdminOrderDetail.tsx`, `SparePartsEnquiryForm.tsx`, `LoginPageClient.tsx`, `BookingForm.tsx`, `react`, `my-bookings/page.tsx`, `ShopMaintenanceGate.tsx`, `AuthContext.tsx`, `Navbar`, `admin/layout.tsx`, `app/orders/page.tsx`, `admin/page.tsx`, `AdminOrdersList.tsx`, `offers/page.tsx`, `utils.ts`, `cart/page.tsx`, `checkout/page.tsx`, `OrderDetailsClient.tsx`, `ShopPartHelpForm.tsx`, `appliance-mappings/page.tsx`, `feedback/page.tsx`, `ops/page.tsx`, `LeadFormModal.tsx`, `technicians/[id]/page.tsx`?**
-  _High betweenness centrality (0.102) - this node is a cross-community bridge._
+- **Why does `lucide-react` connect `lucide-react` to `ShopNavbar.tsx`, `ApplianceDetail.tsx`, `SparePartsPage.tsx`, `SparePartsEnquiryForm.tsx`, `package.json`, `next`, `components/SearchBar.tsx`, `dependencies`, `ShopDock.tsx`, `ACFilterDrawer.tsx`, `app/orders/page.tsx`, `ACFilterSidebar.tsx`, `ACDetailDesktop.tsx`, `ACDetailMobile.tsx`, `cart/page.tsx`, `checkout/page.tsx`, `ACDetailAccordion.tsx`, `ACProductOverview.tsx`, `OrderDetailsClient.tsx`, `ShopSearchDialog.tsx`, `ShopPartHelpForm.tsx`, `ACSpecsTable.tsx`?**
+  _High betweenness centrality (0.121) - this node is a cross-community bridge._
 - **Should `lucide-react` be split into smaller, more focused modules?**
   _Cohesion score 0.05593561368209256 - nodes in this community are weakly interconnected._
 - **Should `ApplianceDetail.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.06169772256728778 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05879917184265011 - nodes in this community are weakly interconnected._
