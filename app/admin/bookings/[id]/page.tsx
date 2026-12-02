@@ -17,9 +17,9 @@ import {
 } from "@/app/lib/admin-manage-visits";
 import { formatInr } from "@/app/lib/customer-booking";
 import { readServiceInvoiceGst } from "@/app/lib/gst";
+import { statusOptions } from "@/app/lib/admin-booking-status";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api/v1";
-const STATUSES = ["ALL", "PENDING", "CONFIRMED", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "RESCHEDULED", "CANCELLED"];
 
 export default function BookingDetailPage() {
   const { id } = useParams();
@@ -1476,7 +1476,7 @@ export default function BookingDetailPage() {
                 onChange={e => handleStatusChange(e.target.value)}
                 disabled={updating}
               >
-                {STATUSES.filter(s => s !== "ALL").map(s => (
+                {statusOptions(booking.status).map(s => (
                   <option key={s} value={s}>{s}</option>
                 ))}
               </select>

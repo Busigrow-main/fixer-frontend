@@ -30,10 +30,10 @@
     "semantic_hash": "f9f84a18f9178873090cad071652326c"
   },
   "app/admin/bookings/[id]/page.tsx": {
-    "mtime": 1795420278.159271,
-    "seen": 1795686216.553844,
-    "ast_hash": "fbbdd468f4a074e934d165501602e882",
-    "semantic_hash": "fbbdd468f4a074e934d165501602e882"
+    "mtime": 1796206427.9500341,
+    "seen": 1796206869.3310301,
+    "ast_hash": "69f010a288641dd120e39013102031e4",
+    "semantic_hash": ""
   },
   "app/admin/bookings/page.tsx": {
     "mtime": 1795416889.3053064,
@@ -1365,6 +1365,18 @@
     "mtime": 1792835965.0849392,
     "seen": 1795686718.979868,
     "ast_hash": "681335e6fb47b4818afca060f9603b81",
+    "semantic_hash": ""
+  },
+  "app/lib/admin-booking-status-options.test.ts": {
+    "mtime": 1796206427.9654188,
+    "seen": 1796206869.331142,
+    "ast_hash": "77f3a6e8c3b371f572db1b958c1cbfcb",
+    "semantic_hash": ""
+  },
+  "app/lib/admin-booking-status.ts": {
+    "mtime": 1796206427.9655406,
+    "seen": 1796206869.331143,
+    "ast_hash": "d25d73614248abad2555b3223f75fb29",
     "semantic_hash": ""
   },
   "package-lock.json": {
