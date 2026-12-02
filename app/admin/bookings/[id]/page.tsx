@@ -7,7 +7,11 @@ import { useAuth } from "@/app/context/AuthContext";
 import ManageVisitsModal from "../ManageVisitsModal";
 import AddPartModal from "../AddPartModal";
 import StaffSlotModal from "@/app/admin/components/StaffSlotModal";
-import { formatIstRange, isFixxerStaff } from "@/app/lib/admin-schedule";
+import {
+  formatIstRange,
+  isFixxerStaff,
+  isRunningJob,
+} from "@/app/lib/admin-schedule";
 import { openJobSheet, openRetailInvoice } from "@/app/admin/utils/jobsheet";
 import { buildJobSheetDefaults, partsFromVisits } from "@/app/lib/job-sheet-defaults";
 import {
@@ -607,6 +611,20 @@ export default function BookingDetailPage() {
 
   const liveFromTech =
     ["EN_ROUTE", "IN_PROGRESS"].includes(booking.status) && !booking.isBilled;
+  const currentTechnicianId = resolveBookingTechnicianId(booking.technicianId);
+  const currentTechnician = technicians.find(
+    (technician) => technician._id === currentTechnicianId,
+  );
+  const currentIsFixxerStaff = isFixxerStaff(
+    currentTechnician || booking.technicianId,
+  );
+  const runningJob = isRunningJob(booking.status);
+  const assignmentBlocked =
+    booking.isBilled || isAssignBlockedStatus(booking.status);
+  const partnerTechnicians = filterAssignableTechnicians(
+    technicians,
+    currentTechnicianId,
+  ).filter((technician) => !isFixxerStaff(technician));
   const sheetLocked = Boolean(booking.sheetLockedAt);
   const sheetReadOnly = Boolean(booking.isBilled || liveFromTech || sheetLocked);
   const lastSheetUpdate = booking.jobSheetUpdatedAt
@@ -1484,26 +1502,58 @@ export default function BookingDetailPage() {
 
             <div style={{ marginBottom: 16 }}>
               <label className="admin-label">Assigned Technician</label>
-              <select 
-                className="admin-input admin-select" 
-                value={booking.technicianId?._id || booking.technicianId || ""} 
-                onChange={e => handleAssignTechnician(e.target.value)}
+              {currentIsFixxerStaff && (
+                <div style={{ fontSize: 13, marginBottom: 6 }}>
+                  {currentTechnician?.name || "Fixxer technician"} · Fixxer
+                </div>
+              )}
+              <select
+                className="admin-input admin-select"
+                value={currentIsFixxerStaff ? "" : currentTechnicianId || ""}
+                onChange={(event) => handleAssignTechnician(event.target.value)}
                 disabled={
                   updating ||
-                  booking.isBilled ||
-                  isAssignBlockedStatus(booking.status)
+                  assignmentBlocked
                 }
               >
-                <option value="">Unassigned</option>
-                {filterAssignableTechnicians(
-                  technicians,
-                  resolveBookingTechnicianId(booking.technicianId),
-                ).map(t => (
-                  <option key={t._id} value={t._id}>
-                    {t.name}{isFixxerStaff(t) ? " · Fixxer" : ""}
+                <option value="">
+                  {currentIsFixxerStaff ? "Unassign Fixxer technician" : "Unassigned"}
+                </option>
+                {partnerTechnicians.map((technician) => (
+                  <option key={technician._id} value={technician._id}>
+                    {technician.name}
                   </option>
                 ))}
               </select>
+              {!assignmentBlocked && !currentIsFixxerStaff && !runningJob && (
+                <button
+                  type="button"
+                  className="admin-btn admin-btn-secondary admin-btn-sm"
+                  style={{ marginTop: 8 }}
+                  disabled={updating}
+                  onClick={() => setSlotModal({ mode: "assign" })}
+                >
+                  Schedule Fixxer
+                </button>
+              )}
+              {!assignmentBlocked &&
+                currentIsFixxerStaff &&
+                booking.status === "ASSIGNED" && (
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-ghost admin-btn-sm"
+                    style={{ marginTop: 8 }}
+                    disabled={updating}
+                    onClick={() =>
+                      setSlotModal({
+                        mode: "assign",
+                        technicianId: currentTechnicianId,
+                      })
+                    }
+                  >
+                    Change technician
+                  </button>
+                )}
               {!booking.scheduledStart &&
                 isFixxerStaff(booking.technicianId) &&
                 ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"].includes(booking.status) && (
@@ -1512,7 +1562,7 @@ export default function BookingDetailPage() {
                     <button
                       type="button"
                       className="admin-btn admin-btn-secondary admin-btn-sm"
-                      disabled={updating}
+                      disabled={updating || assignmentBlocked}
                       onClick={() => setSlotModal({ mode: "reschedule" })}
                     >
                       Set time
@@ -1537,10 +1587,10 @@ export default function BookingDetailPage() {
                       <button
                         type="button"
                         className="admin-btn admin-btn-ghost admin-btn-sm"
-                        disabled={updating}
+                        disabled={updating || assignmentBlocked}
                         onClick={() => setSlotModal({ mode: "reschedule" })}
                       >
-                        {booking.status === "ASSIGNED" ? "Change time" : "Extend"}
+                        {booking.status === "ASSIGNED" ? "Edit schedule" : "Extend"}
                       </button>
                     )}
                 </div>

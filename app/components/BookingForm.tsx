@@ -751,10 +751,13 @@ export default function BookingForm({
         {/* ================= STEP 2: VISIT ================= */}
         {step === 1 && (
           <div className="space-y-6 animate-in fade-in slide-in-from-right-3 duration-300">
-            <StepTitle title="When can we come?" sub="Choose what suits you. Skip it and we'll send the first available technician." />
+            <StepTitle
+              title="When can we come?"
+              sub="Choose your preferred day and time window. We'll confirm the exact arrival time after a technician is scheduled."
+            />
 
             <div>
-              <Label>Day</Label>
+              <Label>Preferred day</Label>
               <div className="grid grid-cols-3 gap-2.5">
                 {quickDays.map((d) => {
                   const active = dateChoice === d.iso;
@@ -815,7 +818,7 @@ export default function BookingForm({
             </div>
 
             <div>
-              <Label>Time</Label>
+              <Label>Preferred time window</Label>
               <div className="grid grid-cols-2 gap-2.5">
                 {SLOTS.map((slot) => {
                   const active = formData.preferredVisitSlot === slot.value;
