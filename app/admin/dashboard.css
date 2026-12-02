@@ -999,3 +999,73 @@ html[data-admin-theme="dark"] .dash-reason.reason-overdue_visit,
 .dash-job.is-parts-wait .dash-job-status {
   color: var(--dash-gold);
 }
+
+/* ─── Empty panels: one-line strip, moved after the panel that has data ─── */
+.dash-grid-main:has(> .is-empty),
+.dash-grid-2:has(> .is-empty) {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.dash-grid-main > .is-empty,
+.dash-grid-2 > .is-empty {
+  order: 1;
+}
+
+.dash-panel.is-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 14px 20px;
+}
+
+.dash-panel.is-empty .dash-panel-head {
+  display: contents;
+}
+
+.dash-panel.is-empty .dash-panel-head h2 {
+  font-size: 0.9375rem;
+}
+
+.dash-panel.is-empty .dash-panel-meta {
+  display: none;
+}
+
+.dash-panel.is-empty .dash-panel-link {
+  order: 2;
+}
+
+.dash-panel.is-empty .dash-empty {
+  order: 1;
+  padding: 0;
+  border: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.dash-panel.is-empty .dash-empty > .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.dash-panel.is-empty .dash-empty strong {
+  font-weight: 500;
+  color: var(--admin-text-dim);
+}
+
+.dash-panel.is-empty .dash-empty span,
+.dash-panel.is-empty .dash-empty-line {
+  font-size: 0.8125rem;
+}
+
+.dash-panel.is-empty .dash-empty div > span {
+  display: none;
+}
+
+.dash-panel.is-empty .dash-empty-line {
+  order: 1;
+}
+
+.dash-mix.is-empty .dash-mix-head {
+  margin-bottom: 4px;
+}

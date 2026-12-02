@@ -234,7 +234,7 @@ function StatusMix({ title, data, total }: { title: string; data: Record<string,
     .sort((a, b) => b[1] - a[1]);
   const sum = entries.reduce((acc, [, n]) => acc + n, 0) || 1;
   return (
-    <div className="dash-mix">
+    <div className={`dash-mix${entries.length === 0 ? " is-empty" : ""}`}>
       <div className="dash-mix-head">
         <h3>{title}</h3>
         <span className="dash-num">{count(total)} total</span>
@@ -486,6 +486,17 @@ export default function AdminDashboardPage() {
       ] as const)
     : [];
 
+  // Empty panels collapse to a one-line strip and move after their full neighbour.
+  const empty = {
+    ops: !ops || ops.data.length === 0,
+    board: !schedule || techs.length === 0,
+    recovery: !followUps || followUps.data.length === 0,
+    earnings: !revenue || (!revenue.monthly?.collections && !revenue.recent?.length),
+    bookings: recentBookings.length === 0,
+    appliance: recentAppliance.length === 0,
+  };
+  const panel = (isEmpty: boolean) => `dash-panel${isEmpty ? " is-empty" : ""}`;
+
   return (
     <div className="dash">
       <section className="dash-top">
@@ -544,7 +555,7 @@ export default function AdminDashboardPage() {
       </section>
 
       <div className="dash-grid-main">
-        <section className="dash-panel">
+        <section className={panel(empty.ops)}>
           <PanelHead
             title="Ops queue"
             meta={ops ? `${count(ops.total)} open, oldest first` : undefined}
@@ -587,7 +598,7 @@ export default function AdminDashboardPage() {
           )}
         </section>
 
-        <section className="dash-panel">
+        <section className={panel(empty.board)}>
           <PanelHead
             title="Today's board"
             meta={
@@ -650,7 +661,7 @@ export default function AdminDashboardPage() {
       </div>
 
       <div className="dash-grid-2">
-        <section className="dash-panel">
+        <section className={panel(empty.recovery)}>
           <PanelHead
             title="Recovery queue"
             meta={followUps ? `${count(followUps.total)} open` : undefined}
@@ -694,10 +705,10 @@ export default function AdminDashboardPage() {
           )}
         </section>
 
-        <section className="dash-panel">
+        <section className={panel(empty.earnings)}>
           <PanelHead title="Service earnings" meta="Fixxer share after technician payout" />
-          {!revenue ? (
-            <p className="dash-empty-line">Earnings aren&apos;t available.</p>
+          {empty.earnings || !revenue ? (
+            <p className="dash-empty-line">{revenue ? "No collections this month yet." : "Earnings aren't available."}</p>
           ) : (
             <>
               <dl className="dash-money">
@@ -746,7 +757,7 @@ export default function AdminDashboardPage() {
       </div>
 
       <div className="dash-grid-2">
-        <section className="dash-panel">
+        <section className={panel(empty.bookings)}>
           <PanelHead title="Latest bookings" href="/admin/bookings" linkLabel="All bookings" />
           {recentBookings.length === 0 ? (
             <p className="dash-empty-line">No bookings yet.</p>
@@ -772,7 +783,7 @@ export default function AdminDashboardPage() {
           )}
         </section>
 
-        <section className="dash-panel">
+        <section className={panel(empty.appliance)}>
           <PanelHead title="Appliance enquiries" href="/admin/appliance-orders" linkLabel="All enquiries" />
           {recentAppliance.length === 0 ? (
             <p className="dash-empty-line">No appliance enquiries yet.</p>

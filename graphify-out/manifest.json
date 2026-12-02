@@ -114,9 +114,9 @@
     "semantic_hash": "9e77bab5543509b74e8e17329b19a88b"
   },
   "app/admin/page.tsx": {
-    "mtime": 1796208307.2021003,
-    "seen": 1796208379.380306,
-    "ast_hash": "79917f03c410f049de49a216fcc467c5",
+    "mtime": 1796209006.2793655,
+    "seen": 1796209053.572792,
+    "ast_hash": "046a9e85835eb6a0201c3be590df76c4",
     "semantic_hash": ""
   },
   "app/admin/part-help/page.tsx": {
@@ -918,10 +918,10 @@
     "semantic_hash": "842290f45052b2a2f573dd8d3f84792b"
   },
   "app/lib/offers-api.test.ts": {
-    "mtime": 1792835965.061521,
-    "seen": 1795686216.553924,
-    "ast_hash": "22c4bdee91e926d64a375af31930a7de",
-    "semantic_hash": "22c4bdee91e926d64a375af31930a7de"
+    "mtime": 1796208869.7363331,
+    "seen": 1796209053.572893,
+    "ast_hash": "48383cec2cf4fee70d7796bc45ccf010",
+    "semantic_hash": ""
   },
   "app/lib/offers-api.ts": {
     "mtime": 1795686717.826255,
@@ -960,10 +960,10 @@
     "semantic_hash": "039f9cfb6d149655ab5300f76d2de237"
   },
   "app/lib/shop-api.test.ts": {
-    "mtime": 1792835965.0618422,
-    "seen": 1795686216.553927,
-    "ast_hash": "0d3b6e853dab3a3c342374f74bea81e6",
-    "semantic_hash": "0d3b6e853dab3a3c342374f74bea81e6"
+    "mtime": 1796208869.7387004,
+    "seen": 1796209053.572899,
+    "ast_hash": "da2cf7f220916ec2feb94b838d149ce2",
+    "semantic_hash": ""
   },
   "app/lib/shop-api.ts": {
     "mtime": 1792835965.0619264,
@@ -1194,10 +1194,10 @@
     "semantic_hash": "b0911fcb8be66fccd697062eafe6562f"
   },
   "package.json": {
-    "mtime": 1792849781.6733196,
-    "seen": 1795686216.553953,
-    "ast_hash": "326c71412306d7918c20706b96570744",
-    "semantic_hash": "326c71412306d7918c20706b96570744"
+    "mtime": 1796209043.0772736,
+    "seen": 1796209053.572928,
+    "ast_hash": "1285305cea1d93a570c89310a3590323",
+    "semantic_hash": ""
   },
   "postcss.config.mjs": {
     "mtime": 1790428549.8303194,
@@ -1379,10 +1379,40 @@
     "ast_hash": "d25d73614248abad2555b3223f75fb29",
     "semantic_hash": ""
   },
+  ".githooks/commit-msg": {
+    "mtime": 1796209043.0122721,
+    "seen": 1796209053.572761,
+    "ast_hash": "f9136d7c1e8385e655ffec7e4c0d1ffc",
+    "semantic_hash": ""
+  },
+  ".githooks/pre-push": {
+    "mtime": 1796209043.0390196,
+    "seen": 1796209053.572764,
+    "ast_hash": "afb71a13d116268708802e554f8d6938",
+    "semantic_hash": ""
+  },
+  ".github/workflows/checks.yml": {
+    "mtime": 1796209043.1021967,
+    "seen": 1796209053.5727649,
+    "ast_hash": "7cfa27b1e72ddec1ed2ddc8acfefd1e2",
+    "semantic_hash": ""
+  },
+  "eslint-suppressions.json": {
+    "mtime": 1796208934.608613,
+    "seen": 1796209053.572926,
+    "ast_hash": "e9e81c2d0af7bcb63999fc82873bc179",
+    "semantic_hash": ""
+  },
+  "scripts/quality-checks.sh": {
+    "mtime": 1796209043.035596,
+    "seen": 1796209053.572929,
+    "ast_hash": "0a131c75864d1e6b8d47f9d8d16bb0d1",
+    "semantic_hash": ""
+  },
   "package-lock.json": {
-    "mtime": 1792849746.3297956,
-    "seen": 1795686718.979868,
-    "ast_hash": "8def6437cf843963e2e4a9b452632374",
+    "mtime": 1796208918.131378,
+    "seen": 1796209053.5729501,
+    "ast_hash": "deaae56e13aa655d9c9b317ee0f2dd02",
     "semantic_hash": ""
   }
 }

@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "lint:check": "eslint . --pass-on-unpruned-suppressions",
+    "typecheck": "tsc --noEmit -p .",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@react-oauth/google": "^0.13.5",
@@ -34,6 +37,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.3",
+    "prettier": "3.10.1",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^3.2.7"

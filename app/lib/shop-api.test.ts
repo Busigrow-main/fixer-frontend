@@ -48,6 +48,6 @@ describe("getShopHome", () => {
     })));
 
     await getShopHome(undefined, 24, 2);
-    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/shop\/home\?limit=24&page=2$/), { signal: undefined });
+    expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/shop\/home\?limit=24&page=2$/), { signal: undefined, cache: "no-store" });
   });
 });
