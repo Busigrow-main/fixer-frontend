@@ -156,7 +156,7 @@ Shell: `admin/layout.tsx` (sidebar nav, admin auth guard via `AuthContext`). Log
 
 | Nav item / route | Page | Components & libs | API endpoints | Backend |
 |---|---|---|---|---|
-| Dashboard `/admin` | `admin/page.tsx` | — | `/admin/dashboard`, `/admin/bookings` | admin, bookings, ops |
+| Dashboard `/admin` | `admin/page.tsx`, `admin/dashboard.css` | — | `/admin/dashboard`, `/admin/ops/overdue`, `/admin/schedule?date=`, `/admin/feedback-follow-ups?status=OPEN`, `/admin/bookings` | admin, bookings, ops, schedule, feedback |
 | Users `/admin/users` | `admin/users/page.tsx` | — | `/admin/users`, `/admin/users/:id/role` | admin, users |
 | Bookings `/admin/bookings` | `admin/bookings/page.tsx` | `ManageVisitsModal.tsx`, `components/StaffSlotModal.tsx`, `utils/jobsheet.ts`, `lib/admin-manage-visits.ts`, `lib/admin-schedule.ts` | `/admin/bookings[/:id\|/export]`, `:id/{assign,notes,status}`, `/admin/technicians` | admin → bookings |
 | Booking detail `/admin/bookings/[id]` | `admin/bookings/[id]/page.tsx` (1.8k lines) | `ManageVisitsModal`, `AddPartModal`, `StaffSlotModal`, `utils/jobsheet.ts`, `lib/{gst,job-sheet-defaults,customer-booking,admin-schedule,admin-manage-visits}.ts` | `/admin/bookings/:id` + `{status,assign,unassign,job-details,product-details,service-properties,invoice-manual,finalize-invoice,quality-review,corrective,warranties}`, `/admin/warranties`, `/admin/technicians` | bookings, warranties, quality review |
