@@ -3,9 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/app/context/AuthContext";
-
-const API =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api/v1";
+import { API_URL } from "@/app/config";
 
 const STATUSES = [
   "ALL",
@@ -81,7 +79,7 @@ export function AdminOrdersList({
       params.set("status", status);
     }
 
-    fetch(`${API}/admin/part-orders?${params.toString()}`, {
+    fetch(`${API_URL}/admin/part-orders?${params.toString()}`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -134,7 +132,7 @@ export function AdminOrdersList({
 
     try {
       const response = await fetch(
-        `${API}/admin/part-orders/${id}/status`,
+        `${API_URL}/admin/part-orders/${id}/status`,
         {
           method: "PUT",
           headers: {
@@ -185,7 +183,7 @@ export function AdminOrdersList({
 
     try {
       const response = await fetch(
-        `${API}/admin/part-orders/${cancellationModal}/status`,
+        `${API_URL}/admin/part-orders/${cancellationModal}/status`,
         {
           method: "PUT",
           headers: {
@@ -233,7 +231,7 @@ export function AdminOrdersList({
     if (!token || !trackingModal) return;
     try {
       const response = await fetch(
-        `${API}/admin/part-orders/${trackingModal}/status`,
+        `${API_URL}/admin/part-orders/${trackingModal}/status`,
         {
           method: "PUT",
           headers: {
@@ -270,7 +268,7 @@ export function AdminOrdersList({
 
     try {
       const response = await fetch(
-        `${API}/admin/part-orders/${trackingModal}/tracking`,
+        `${API_URL}/admin/part-orders/${trackingModal}/tracking`,
         {
           method: "PUT",
           headers: {

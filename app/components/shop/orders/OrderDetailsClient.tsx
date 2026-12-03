@@ -82,10 +82,12 @@ export default function OrderDetailsClient({ id }: { id: string }) {
     const onVisible = () => {
       if (document.visibilityState === "visible") load(false);
     };
+    const refreshTimer = window.setInterval(onVisible, 30_000);
     window.addEventListener("focus", onVisible);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       controller.abort();
+      window.clearInterval(refreshTimer);
       window.removeEventListener("focus", onVisible);
       document.removeEventListener("visibilitychange", onVisible);
     };
@@ -137,7 +139,7 @@ export default function OrderDetailsClient({ id }: { id: string }) {
       <header className="mb-4 mt-1 hidden md:block"><p className="text-xs font-medium uppercase tracking-[.14em] text-zinc-500">Order #{order._id.slice(-8).toUpperCase()}</p><h1 className="mt-1 text-2xl font-semibold text-zinc-950">{title}</h1><p className="mt-1 text-sm text-zinc-500">Placed {date(order.createdAt)}</p></header>
       {placed && <p role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">Order placed successfully. We’ll update its status here.</p>}
 
-      <section id="tracking" className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5"><div className="flex items-start justify-between gap-3"><div><h2 className="text-[15px] font-medium text-zinc-900">Order status</h2><p className="mt-1 text-xs text-zinc-500">Status last updated {date(tracking?.updatedAt || order.updatedAt)}</p></div><span className={`rounded-full px-3 py-1 text-xs font-medium ${status === "CANCELLED" || status === "RETURNED" ? "bg-red-50 text-red-700" : status === "DELIVERED" ? "bg-emerald-50 text-emerald-700" : status === "DISPATCHED" ? "bg-emerald-50 text-emerald-800" : "bg-blue-50 text-blue-700"}`}>{statusLabel}</span></div>
+      <section id="tracking" className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5"><div className="flex items-start justify-between gap-3"><div><h2 className="text-[15px] font-medium text-zinc-900">Order status</h2><p className="mt-1 text-xs text-zinc-500">Status last updated {date(tracking?.updatedAt || order.updatedAt)}</p><p className="mt-1 text-xs text-zinc-600">Payment: {String(tracking?.paymentStatus || order.paymentStatus || "UNPAID").replaceAll("_", " ")}</p></div><span className={`rounded-full px-3 py-1 text-xs font-medium ${status === "CANCELLED" || status === "RETURNED" ? "bg-red-50 text-red-700" : status === "DELIVERED" ? "bg-emerald-50 text-emerald-700" : status === "DISPATCHED" ? "bg-emerald-50 text-emerald-800" : "bg-blue-50 text-blue-700"}`}>{statusLabel}</span></div>
         {stage >= 0 ? <ol className="mt-6 grid grid-cols-4 gap-1" aria-label="Order progress">{stageLabels.map((label, index) => <li key={label} className="relative text-center"><div className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full ${index <= stage ? "bg-emerald-600 text-white" : "bg-zinc-100 text-zinc-400"}`}>{index <= stage ? <Check className="h-4 w-4" /> : <span className="text-[10px]">{index + 1}</span>}</div><p className={`mt-2 text-[10px] sm:text-xs ${index <= stage ? "text-zinc-600" : "text-zinc-400"}`}>{label}</p></li>)}</ol> : <div className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-900"><p>{status === "CANCELLED" && (tracking?.cancelledBy || order.cancelledBy) === "ADMIN" ? "This order was cancelled by Fixxer." : status === "CANCELLED" && (tracking?.cancelledBy || order.cancelledBy) === "CUSTOMER" ? "You cancelled this order." : `This order is ${statusLabel.toLowerCase()}.`}</p>{status === "CANCELLED" && (tracking?.cancellationReason || order.cancellationReason) && <p className="mt-1 leading-relaxed"><span className="font-semibold">Reason:</span> {tracking?.cancellationReason || order.cancellationReason}</p>}</div>}
         {(tracking?.courierTracking?.trackingNumber || order.courierTracking?.trackingNumber) && <div className="mt-4 flex items-start gap-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900"><Truck className="mt-0.5 h-4 w-4 shrink-0" /><p><span className="font-medium">{tracking?.courierTracking?.courierName || order.courierTracking?.courierName || "Courier"}</span><br />Tracking number: {tracking?.courierTracking?.trackingNumber || order.courierTracking?.trackingNumber}</p></div>}
       </section>

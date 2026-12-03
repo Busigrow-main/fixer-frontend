@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/app/context/AuthContext";
+import { API_URL } from "@/app/config";
 import ConfirmActionDialog from "@/app/components/ConfirmActionDialog";
 import {
   DEFAULT_INVOICE_SELLER,
@@ -21,8 +22,6 @@ import {
   formatInr,
   normalizeBillLines,
 } from "@/app/lib/order-bill";
-
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api/v1";
 
 export function AdminOrderDetail({
   backHref,
@@ -56,7 +55,7 @@ export function AdminOrderDetail({
     if (!token || !id) return;
     setLoading(true);
     try {
-      const res = await fetch(`${API}/admin/part-orders/${id}`, {
+      const res = await fetch(`${API_URL}/admin/part-orders/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) throw new Error("Failed to load order");
@@ -166,7 +165,7 @@ export function AdminOrderDetail({
     if (!quiet) setMessage("");
     try {
       const payload = billPayload();
-      const res = await fetch(`${API}/admin/part-orders/${id}/bill`, {
+      const res = await fetch(`${API_URL}/admin/part-orders/${id}/bill`, {
         method: "PUT",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -221,7 +220,7 @@ export function AdminOrderDetail({
     setSavingTracking(true);
     setMessage("");
     try {
-      const res = await fetch(`${API}/admin/part-orders/${id}/tracking`, {
+      const res = await fetch(`${API_URL}/admin/part-orders/${id}/tracking`, {
         method: "PUT",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -262,7 +261,7 @@ export function AdminOrderDetail({
     setSavingStatus(true);
     setMessage("");
     try {
-      const res = await fetch(`${API}/admin/part-orders/${id}/status`, {
+      const res = await fetch(`${API_URL}/admin/part-orders/${id}/status`, {
         method: "PUT",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -293,7 +292,7 @@ export function AdminOrderDetail({
     setSavingStatus(true);
     setMessage("");
     try {
-      const res = await fetch(`${API}/admin/part-orders/${id}/status`, {
+      const res = await fetch(`${API_URL}/admin/part-orders/${id}/status`, {
         method: "PUT",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -325,7 +324,7 @@ export function AdminOrderDetail({
     setSaving(true);
     setMessage("");
     try {
-      const res = await fetch(`${API}/admin/part-orders/${id}/mark-paid`, {
+      const res = await fetch(`${API_URL}/admin/part-orders/${id}/mark-paid`, {
         method: "PUT",
         headers: { Authorization: `Bearer ${token}` },
       });

@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/app/context/AuthContext";
-
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api/v1";
+import { API_URL } from "@/app/config";
 
 const REASONS = [
   "ALL",
@@ -68,7 +67,7 @@ export default function AdminOpsPage() {
     try {
       const params = new URLSearchParams();
       if (reason !== "ALL") params.set("reason", reason);
-      const res = await fetch(`${API}/admin/ops/overdue?${params}`, {
+      const res = await fetch(`${API_URL}/admin/ops/overdue?${params}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) throw new Error("Could not load overdue queue.");
@@ -97,7 +96,7 @@ export default function AdminOpsPage() {
     if (!token) return;
     setSaving(true);
     try {
-      const res = await fetch(`${API}/admin/ops/settings`, {
+      const res = await fetch(`${API_URL}/admin/ops/settings`, {
         method: "PUT",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -140,7 +139,7 @@ export default function AdminOpsPage() {
     setSaving(true);
     try {
       const res = await fetch(
-        `${API}/admin/ops/bookings/${selected.bookingId}/pending-work`,
+        `${API_URL}/admin/ops/bookings/${selected.bookingId}/pending-work`,
         {
           method: "PUT",
           headers: {
@@ -341,19 +340,39 @@ export default function AdminOpsPage() {
       </p>
 
       {selected ? (
-        <div className="admin-modal-backdrop" onClick={() => setSelected(null)}>
+        <div
+          className="admin-modal-backdrop"
+          onClick={() => setSelected(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 1000,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+            background: "rgba(15, 23, 42, 0.62)",
+          }}
+        >
           <div
             className="admin-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ops-pending-work-title"
             style={{
               maxWidth: 560,
               width: "calc(100% - 32px)",
+              maxHeight: "90vh",
+              overflowY: "auto",
               padding: 24,
             }}
             onClick={(event) => event.stopPropagation()}
           >
             <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
               <div>
-                <h3 style={{ fontSize: 18, fontWeight: 800 }}>Pending work</h3>
+                <h3 id="ops-pending-work-title" style={{ fontSize: 18, fontWeight: 800 }}>
+                  Pending work
+                </h3>
                 <p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginTop: 4 }}>
                   #{selected.bookingId.slice(-6).toUpperCase()} · age {selected.ageLabel}
                   {" · "}changing reason keeps total age

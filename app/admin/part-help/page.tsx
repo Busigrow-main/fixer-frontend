@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/app/context/AuthContext";
+import { API_URL } from "@/app/config";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api/v1";
 const STATUSES = ["ALL", "PENDING", "QUOTED", "ACCEPTED", "DECLINED", "CANCELLED", "CONVERTED"];
 
 type HelpRequest = {
@@ -44,7 +44,7 @@ export default function AdminPartHelpPage() {
     try {
       const params = new URLSearchParams({ page: String(page), limit: "20" });
       if (status !== "ALL") params.set("status", status);
-      const res = await fetch(`${API}/admin/shop-part-help?${params}`, {
+      const res = await fetch(`${API_URL}/admin/shop-part-help?${params}`, {
         headers: { Authorization: "Bearer " + token },
       });
       if (!res.ok) throw new Error("Could not load part help requests.");
@@ -62,7 +62,7 @@ export default function AdminPartHelpPage() {
 
   useEffect(() => {
     if (!token) return;
-    fetch(`${API}/spare-parts?limit=100`, {
+    fetch(`${API_URL}/spare-parts?limit=100`, {
       headers: { Authorization: "Bearer " + token },
     })
       .then((res) => res.json())
@@ -88,7 +88,7 @@ export default function AdminPartHelpPage() {
     setSaving(true);
     setMessage("");
     try {
-      const res = await fetch(`${API}/admin/shop-part-help/${selected._id}/quote`, {
+      const res = await fetch(`${API_URL}/admin/shop-part-help/${selected._id}/quote`, {
         method: "PUT",
         headers: {
           Authorization: "Bearer " + token,

@@ -353,9 +353,9 @@ export default function ShopPartHelpForm() {
               Part identification
             </p>
 
-            <h1 className="mt-1 text-lg font-black tracking-tight text-zinc-950">
+            <h2 className="mt-1 text-lg font-black tracking-tight text-zinc-950">
               Let Fixxer find the right part
-            </h1>
+            </h2>
 
             <p className="mt-1 text-xs leading-5 text-zinc-500">
               A few details are enough. Our team will
