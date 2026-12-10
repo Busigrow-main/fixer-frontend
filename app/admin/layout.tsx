@@ -55,12 +55,15 @@ const NAV_SECTIONS: NavSection[] = [
         label: "Pending & Overdue",
       },
       { href: "/admin/technicians", icon: "engineering", label: "Technicians" },
+      { href: "/admin/settlements", icon: "payments", label: "Settlements" },
+      { href: "/admin/performance", icon: "query_stats", label: "Performance" },
     ],
   },
   {
     title: "Fixxer Shop",
     items: [
       { href: "/admin/spare-parts", icon: "build", label: "Spare Parts" },
+      { href: "/admin/part-requests", icon: "inventory_2", label: "Part Requests" },
       {
         href: "/admin/spare-parts/bulk-upload",
         icon: "upload_file",

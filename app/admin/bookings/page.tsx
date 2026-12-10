@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
+import { API_URL } from "@/app/config";
 import { openJobSheet } from "@/app/admin/utils/jobsheet";
 import {
   buildVisitModalState,
@@ -14,10 +15,11 @@ import {
 } from "@/app/lib/admin-manage-visits";
 import ManageVisitsModal from "./ManageVisitsModal";
 import StaffSlotModal from "@/app/admin/components/StaffSlotModal";
-import { formatIstRange, isFixxerStaff } from "@/app/lib/admin-schedule";
-
-const API =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api/v1";
+import {
+  formatIstRange,
+  isFixxerStaff,
+  isRunningJob,
+} from "@/app/lib/admin-schedule";
 
 const FILTERS = [
   "ALL",
@@ -50,7 +52,11 @@ export default function AdminBookingsPage() {
 
   const [bookings, setBookings] = useState<any[]>([]);
   const [technicians, setTechnicians] = useState<any[]>([]);
-  const [slotModal, setSlotModal] = useState<{ booking: any; technicianId: string } | null>(null);
+  const [slotModal, setSlotModal] = useState<{
+    booking: any;
+    mode: "assign" | "reschedule";
+    technicianId?: string;
+  } | null>(null);
 
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -89,7 +95,7 @@ export default function AdminBookingsPage() {
   const limit = 15;
   const totalPages = Math.ceil(total / limit);
 
-  const fetchBookings = async () => {
+  const fetchBookings = useCallback(async () => {
     if (!token) return;
 
     setLoading(true);
@@ -129,7 +135,7 @@ export default function AdminBookingsPage() {
       }
 
       const response = await fetch(
-        `${API}/admin/bookings?${params.toString()}`,
+        `${API_URL}/admin/bookings?${params.toString()}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -154,13 +160,25 @@ export default function AdminBookingsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [
+    token,
+    page,
+    limit,
+    status,
+    search,
+    datePreset,
+    fromDate,
+    toDate,
+    setBookings,
+    setTotal,
+    setLoading,
+  ]);
 
   const fetchTechnicians = async () => {
     if (!token) return;
 
     try {
-      const response = await fetch(`${API}/admin/technicians`, {
+      const response = await fetch(`${API_URL}/admin/technicians`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -179,18 +197,19 @@ export default function AdminBookingsPage() {
   };
 
   useEffect(() => {
-    if (!token) return;
+    void fetchBookings();
+  }, [fetchBookings]);
 
-    fetchBookings();
-  }, [
-    token,
-    page,
-    status,
-    search,
-    datePreset,
-    fromDate,
-    toDate,
-  ]);
+  useEffect(() => {
+    const refreshOnHistoryNavigation = () => {
+      void fetchBookings();
+    };
+    window.addEventListener("popstate", refreshOnHistoryNavigation);
+
+    return () => {
+      window.removeEventListener("popstate", refreshOnHistoryNavigation);
+    };
+  }, [fetchBookings]);
 
   useEffect(() => {
     if (!token) return;
@@ -247,7 +266,7 @@ export default function AdminBookingsPage() {
 
     try {
       const response = await fetch(
-        `${API}/admin/bookings/${id}/status`,
+        `${API_URL}/admin/bookings/${id}/status`,
         {
           method: "PUT",
           headers: {
@@ -304,7 +323,7 @@ export default function AdminBookingsPage() {
 
     try {
       const response = await fetch(
-        `${API}/admin/bookings/${cancellationModal}/status`,
+        `${API_URL}/admin/bookings/${cancellationModal}/status`,
         {
           method: "PUT",
           headers: {
@@ -354,7 +373,7 @@ export default function AdminBookingsPage() {
 
     try {
       const response = await fetch(
-        `${API}/admin/bookings/${id}/assign`,
+        `${API_URL}/admin/bookings/${id}/assign`,
         {
           method: "PUT",
           headers: {
@@ -403,7 +422,7 @@ export default function AdminBookingsPage() {
 
     try {
       const response = await fetch(
-        `${API}/admin/bookings/${noteModal}/notes`,
+        `${API_URL}/admin/bookings/${noteModal}/notes`,
         {
           method: "POST",
           headers: {
@@ -444,7 +463,7 @@ export default function AdminBookingsPage() {
 
     try {
       const response = await fetch(
-        `${API}/admin/bookings/export`,
+        `${API_URL}/admin/bookings/export`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -863,7 +882,24 @@ export default function AdminBookingsPage() {
                 </td>
               </tr>
             ) : (
-              bookings.map((booking) => (
+              bookings.map((booking) => {
+                const currentTechnicianId = resolveBookingTechnicianId(
+                  booking.technicianId,
+                );
+                const currentTechnician = technicians.find(
+                  (technician) => technician._id === currentTechnicianId,
+                );
+                const currentIsFixxerStaff = isFixxerStaff(
+                  currentTechnician || booking.technicianId,
+                );
+                const running = isRunningJob(booking.status);
+                const assignmentBlocked = isAssignBlockedStatus(booking.status);
+                const partnerOptions = filterAssignableTechnicians(
+                  technicians,
+                  currentTechnicianId,
+                ).filter((technician) => !isFixxerStaff(technician));
+
+                return (
                 <tr key={booking._id}>
                   {/* Booking ID */}
                   <td
@@ -890,6 +926,11 @@ export default function AdminBookingsPage() {
 
                   {/* Technician */}
                   <td>
+                    {currentIsFixxerStaff && (
+                      <div style={{ fontSize: 11, marginBottom: 4 }}>
+                        {currentTechnician?.name || "Fixxer technician"} · Fixxer
+                      </div>
+                    )}
                     <select
                       className="admin-input admin-select"
                       style={{
@@ -899,20 +940,8 @@ export default function AdminBookingsPage() {
                         padding:
                           "0 20px 0 8px",
                       }}
-                      value={
-                        booking.technicianId?._id ||
-                        booking.technicianId ||
-                        ""
-                      }
+                      value={currentIsFixxerStaff ? "" : currentTechnicianId || ""}
                       onChange={(event) => {
-                        const picked = technicians.find(
-                          (t) => t._id === event.target.value,
-                        );
-                        // Fixxer staff are scheduled into a time slot first.
-                        if (isFixxerStaff(picked)) {
-                          setSlotModal({ booking, technicianId: picked._id });
-                          return;
-                        }
                         handleAssignTechnician(
                           booking._id,
                           event.target.value
@@ -920,26 +949,67 @@ export default function AdminBookingsPage() {
                       }}
                       disabled={
                         updatingId === booking._id ||
-                        isAssignBlockedStatus(booking.status)
+                        assignmentBlocked
                       }
                     >
                       <option value="">
-                        Unassigned
+                        {currentIsFixxerStaff ? "Fixxer assigned" : "Unassigned"}
                       </option>
-
-                      {filterAssignableTechnicians(
-                        technicians,
-                        resolveBookingTechnicianId(booking.technicianId),
-                      ).map((technician) => (
-                          <option
-                            key={technician._id}
-                            value={technician._id}
-                          >
-                            {technician.name}
-                            {isFixxerStaff(technician) ? " · Fixxer" : ""}
-                          </option>
-                        ))}
+                      {partnerOptions.map((technician) => (
+                        <option key={technician._id} value={technician._id}>
+                          {technician.name}
+                        </option>
+                      ))}
                     </select>
+                    {!assignmentBlocked &&
+                      (!running || currentIsFixxerStaff) && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }}>
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn-secondary admin-btn-sm"
+                          disabled={updatingId === booking._id}
+                          onClick={() =>
+                            setSlotModal({
+                              booking,
+                              mode:
+                                running ||
+                                (currentIsFixxerStaff && booking.status === "ASSIGNED")
+                                  ? "reschedule"
+                                  : "assign",
+                              ...(currentIsFixxerStaff && currentTechnicianId
+                                ? { technicianId: currentTechnicianId }
+                                : {}),
+                            })
+                          }
+                        >
+                          {running
+                            ? "Extend"
+                            : currentIsFixxerStaff
+                              ? booking.status === "ASSIGNED"
+                                ? "Edit schedule"
+                                : "Schedule Fixxer"
+                              : "Schedule Fixxer"}
+                        </button>
+                        {currentIsFixxerStaff &&
+                          !running &&
+                          booking.status === "ASSIGNED" && (
+                            <button
+                              type="button"
+                              className="admin-btn admin-btn-ghost admin-btn-sm"
+                              disabled={updatingId === booking._id}
+                              onClick={() =>
+                                setSlotModal({
+                                  booking,
+                                  mode: "assign",
+                                  technicianId: currentTechnicianId,
+                                })
+                              }
+                            >
+                              Change technician
+                            </button>
+                          )}
+                      </div>
+                    )}
                     {booking.scheduledStart && booking.scheduledEnd && (
                       <div style={{ fontSize: 10, color: "var(--admin-text-dim)", marginTop: 3 }}>
                         {formatIstRange(booking.scheduledStart, booking.scheduledEnd)}
@@ -1223,7 +1293,7 @@ export default function AdminBookingsPage() {
                           try {
                             const response =
                               await fetch(
-                                `${API}/admin/bookings/${booking._id}`,
+                                `${API_URL}/admin/bookings/${booking._id}`,
                                 {
                                   headers: {
                                     Authorization: `Bearer ${token}`,
@@ -1270,7 +1340,8 @@ export default function AdminBookingsPage() {
                     </div>
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>
@@ -1550,7 +1621,7 @@ export default function AdminBookingsPage() {
           token={token}
           booking={slotModal.booking}
           technicians={technicians}
-          mode="assign"
+          mode={slotModal.mode}
           initialTechnicianId={slotModal.technicianId}
           onClose={() => setSlotModal(null)}
           onDone={() => {

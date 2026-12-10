@@ -111,6 +111,13 @@ export type CustomerPricingSummary = {
   displayLabel: "Estimated" | "Current total" | "Final";
 };
 
+export function getCustomerDisplayAmount(pricing: CustomerPricingSummary): number {
+  if (pricing.isFinal || pricing.displayLabel === "Current total") {
+    return pricing.totalAmount;
+  }
+  return pricing.estimatedAmount || pricing.serviceTotal;
+}
+
 export function buildCustomerPricingSummary(booking: {
   estimatedAmount?: number;
   invoiceData?: {
@@ -207,35 +214,36 @@ export function formatScheduleLabel(booking: {
   upcomingVisit?: { scheduledDate?: string | Date | null } | null;
 }): string | null {
   const schedule = booking.schedule;
-  if (schedule?.expectedArrivalAt) {
-    const d = new Date(schedule.expectedArrivalAt);
+  const expectedArrivalAt = schedule?.expectedArrivalAt || booking.expectedArrivalAt;
+  if (expectedArrivalAt) {
+    const d = new Date(expectedArrivalAt);
     if (!Number.isNaN(d.getTime())) {
-      return d.toLocaleString("en-IN", {
+      return `Scheduled: ${d.toLocaleString("en-IN", {
         weekday: "short",
         day: "numeric",
         month: "short",
         hour: "numeric",
         minute: "2-digit",
-      });
+      })}`;
     }
   }
   if (booking.upcomingVisit?.scheduledDate) {
     const d = new Date(booking.upcomingVisit.scheduledDate);
     if (!Number.isNaN(d.getTime())) {
-      return d.toLocaleString("en-IN", {
+      return `Scheduled: ${d.toLocaleString("en-IN", {
         weekday: "short",
         day: "numeric",
         month: "short",
         hour: "numeric",
         minute: "2-digit",
-      });
+      })}`;
     }
   }
   const preferredDate = schedule?.preferredVisitDate || booking.preferredVisitDate;
   const preferredSlot = schedule?.preferredVisitSlot || booking.preferredVisitSlot;
   if (preferredDate) {
     const slot = formatVisitSlot(preferredSlot);
-    return slot ? `${preferredDate} · ${slot}` : preferredDate;
+    return `Requested: ${preferredDate}${slot ? ` · ${slot}` : ""}`;
   }
   return null;
 }
