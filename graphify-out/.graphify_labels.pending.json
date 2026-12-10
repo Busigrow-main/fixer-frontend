@@ -1,7 +1,14 @@
 {
   "13": "BookingContext.tsx",
+  "17": "steps",
+  "18": "next",
   "31": "admin/page.tsx",
   "36": "OrderDetailsClient.tsx",
-  "37": "config.ts",
-  "48": "MobileBottomNav.tsx"
+  "37": "ShopNavbar.tsx",
+  "40": "config.ts",
+  "48": "MobileBottomNav.tsx",
+  "56": "quality-checks.sh",
+  "57": "react",
+  "58": "commit-msg",
+  "59": "pre-push"
 }

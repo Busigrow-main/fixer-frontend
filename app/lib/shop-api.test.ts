@@ -6,21 +6,23 @@ describe("getShopHome", () => {
 
   it("returns live mixed shop cards from the shop-home endpoint", async () => {
     const response = {
-      appliances: [{
-        productType: "appliance",
-        id: "appliance-id",
-        slug: "fridge",
-        name: "Refrigerator",
-        image: "https://example.com/fridge.jpg",
-        price: 28990,
-        originalPrice: 32990,
-        discount: 12,
-        rating: 4.5,
-        reviewCount: 18,
-        isBestseller: true,
-        isInStock: true,
-        warrantyMonths: 12,
-      }],
+      appliances: [
+        {
+          productType: "appliance",
+          id: "appliance-id",
+          slug: "fridge",
+          name: "Refrigerator",
+          image: "https://example.com/fridge.jpg",
+          price: 28990,
+          originalPrice: 32990,
+          discount: 12,
+          rating: 4.5,
+          reviewCount: 18,
+          isBestseller: true,
+          isInStock: true,
+          warrantyMonths: 12,
+        },
+      ],
       parts: [],
       products: [],
       applianceCategories: [{ slug: "refrigerator", productCount: 1 }],
@@ -42,10 +44,18 @@ describe("getShopHome", () => {
   });
 
   it("requests later pages from the same unified endpoint", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
-      products: [], appliances: [], parts: [], applianceCategories: [],
-      pagination: { page: 2, limit: 24, applianceTotal: 25, partTotal: 30, hasMore: false },
-    })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json({
+          products: [],
+          appliances: [],
+          parts: [],
+          applianceCategories: [],
+          pagination: { page: 2, limit: 24, applianceTotal: 25, partTotal: 30, hasMore: false },
+        }),
+      ),
+    );
 
     await getShopHome(undefined, 24, 2);
     expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/shop\/home\?limit=24&page=2$/), { cache: "no-store", signal: undefined });

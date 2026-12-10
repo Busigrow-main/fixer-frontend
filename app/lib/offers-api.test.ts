@@ -34,9 +34,42 @@ describe("getShopOffers", () => {
 
   it("keeps valid ALL and SHOP offers and excludes service-only offers", async () => {
     const records = [
-      { _id: "all", title: "General", discountText: "10% OFF", ctaLabel: "View", ctaHref: "/shop", audience: "ALL", isActive: true, startsAt: null, endsAt: null, imageUrl: "https://example.com/general.jpg" },
-      { _id: "shop", title: "Shop", discountText: "5% OFF", ctaLabel: "Shop", ctaHref: "/shop", audience: "SHOP", isActive: true, startsAt: null, endsAt: null, imageUrl: "https://example.com/shop.jpg" },
-      { _id: "services", title: "Repair", discountText: "₹200 OFF", ctaLabel: "Book", ctaHref: "/services", audience: "SERVICES", isActive: true, startsAt: null, endsAt: null, imageUrl: "https://example.com/repair.jpg" },
+      {
+        _id: "all",
+        title: "General",
+        discountText: "10% OFF",
+        imageUrl: "https://res.cloudinary.com/demo/offer.jpg",
+        ctaLabel: "View",
+        ctaHref: "/shop",
+        audience: "ALL",
+        isActive: true,
+        startsAt: null,
+        endsAt: null,
+      },
+      {
+        _id: "shop",
+        title: "Shop",
+        discountText: "5% OFF",
+        imageUrl: "https://res.cloudinary.com/demo/offer.jpg",
+        ctaLabel: "Shop",
+        ctaHref: "/shop",
+        audience: "SHOP",
+        isActive: true,
+        startsAt: null,
+        endsAt: null,
+      },
+      {
+        _id: "services",
+        title: "Repair",
+        discountText: "₹200 OFF",
+        imageUrl: "https://res.cloudinary.com/demo/offer.jpg",
+        ctaLabel: "Book",
+        ctaHref: "/services",
+        audience: "SERVICES",
+        isActive: true,
+        startsAt: null,
+        endsAt: null,
+      },
     ];
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(records)));
 
