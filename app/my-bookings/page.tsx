@@ -1100,21 +1100,21 @@ function RepairBookingCard({
                           {formatInr(Number(booking.invoiceData?.taxableValue || 0))}
                         </span>
                       </div>
-                      {Number(booking.invoiceData?.igstAmount) > 0 ? (
+                      {booking.invoiceData?.supplyType === "INTER" || Number(booking.invoiceData?.igstAmount) > 0 ? (
                         <div className="flex justify-between gap-3 text-zinc-500">
                           <span>
-                            IGST {Number(booking.invoiceData?.taxPercent) || 18}%
+                            IGST {booking.invoiceData?.taxPercent == null ? "" : `${Number(booking.invoiceData.taxPercent)}%`}
                           </span>
                           <span>
                             {formatInr(Number(booking.invoiceData?.igstAmount || 0))}
                           </span>
                         </div>
-                      ) : (
+                      ) : booking.invoiceData?.supplyType === "INTRA" || Number(booking.invoiceData?.cgstAmount) > 0 || Number(booking.invoiceData?.sgstAmount) > 0 ? (
                         <>
                           <div className="flex justify-between gap-3 text-zinc-500">
                             <span>
                               CGST{" "}
-                              {(Number(booking.invoiceData?.taxPercent) || 18) / 2}%
+                              {booking.invoiceData?.taxPercent == null ? "" : `${Number(booking.invoiceData.taxPercent) / 2}%`}
                             </span>
                             <span>
                               {formatInr(Number(booking.invoiceData?.cgstAmount || 0))}
@@ -1123,21 +1123,57 @@ function RepairBookingCard({
                           <div className="flex justify-between gap-3 text-zinc-500">
                             <span>
                               SGST{" "}
-                              {(Number(booking.invoiceData?.taxPercent) || 18) / 2}%
+                              {booking.invoiceData?.taxPercent == null ? "" : `${Number(booking.invoiceData.taxPercent) / 2}%`}
                             </span>
                             <span>
                               {formatInr(Number(booking.invoiceData?.sgstAmount || 0))}
                             </span>
                           </div>
                         </>
+                      ) : (
+                        <div className="flex justify-between gap-3 text-amber-700">
+                          <span>GST included · supply type pending</span>
+                          <span>{formatInr(Number(booking.invoiceData?.taxAmount || 0))}</span>
+                        </div>
                       )}
                     </>
+                  )}
+                  {!!booking.invoiceData?.lineItems?.length && (
+                    <div className="mt-3 space-y-2 border-t border-zinc-100 pt-3">
+                      <p className="text-xs font-medium text-zinc-700">GST included in the prices above</p>
+                      {booking.invoiceData.lineItems.map((line: any, index: number) => (
+                        <div key={`${line.description}-${index}`} className="rounded-lg bg-zinc-50 px-3 py-2 text-xs text-zinc-600">
+                          <div className="flex justify-between gap-3 font-medium text-zinc-800">
+                            <span>{line.description} · Qty {line.quantity}</span>
+                            <span>{formatInr(Number(line.grossAmount ?? line.amount) || 0)}</span>
+                          </div>
+                          {line.taxableAmount == null ? (
+                            <p className="mt-1 text-amber-700">GST details pending verified rate and HSN/SAC configuration.</p>
+                          ) : (
+                            <p className="mt-1">
+                              Taxable {formatInr(Number(line.taxableAmount) || 0)}
+                              {line.supplyType === "INTER" || Number(line.igstAmount) > 0
+                                ? ` · IGST${line.taxPercent == null ? "" : ` ${line.taxPercent}%`} ${formatInr(Number(line.igstAmount))}`
+                                : (line.supplyType === "INTRA" || booking.invoiceData?.supplyType === "INTRA") && Number(line.taxAmount) > 0
+                                  ? ` · CGST ${formatInr(Number(line.cgstAmount))} · SGST ${formatInr(Number(line.sgstAmount))}`
+                                  : Number(line.taxAmount) > 0
+                                    ? ` · GST included ${formatInr(Number(line.taxAmount))}; supply type pending`
+                                  : " · No GST amount recorded"}
+                            </p>
+                          )}
+                          {line.classificationCode && <p className="mt-1">{line.classificationType || "HSN/SAC"} {line.classificationCode}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {booking.invoiceData?.taxConfigurationComplete === false && (
+                    <p className="mt-2 text-xs text-amber-700">GST configuration is pending for some billed lines. The total shown remains the final amount payable.</p>
                   )}
                 </div>
 
                 <p className="mt-2 text-xs leading-relaxed text-zinc-500">
                   {pricing.isFinal
-                    ? "Final amount after approved work. Service charges are pre-GST; GST is added on top."
+                    ? "Price inclusive of GST. Final amount after approved work is the amount payable."
                     : pricing.hasExtras
                       ? "Includes approved parts or extras. Final bill available after job close."
                       : "Base estimate includes visit. Parts or extra repairs are confirmed before charge."}

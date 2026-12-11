@@ -67,6 +67,10 @@ export default function AdminSparePartsPage() {
       const body = {
         ...editModal,
         price: editModal.price === "" || !Number.isFinite(rupees) ? undefined : Math.round(rupees * 100),
+        gstRatePercent: editModal.gstRatePercent === "" ? undefined : Number(editModal.gstRatePercent),
+        hsnCode: String(editModal.hsnCode || "").trim() || undefined,
+        installationGstRatePercent: editModal.installationGstRatePercent === "" ? undefined : Number(editModal.installationGstRatePercent),
+        installationSacCode: String(editModal.installationSacCode || "").trim() || undefined,
       };
       await fetch(url, {
         method,
@@ -117,6 +121,10 @@ export default function AdminSparePartsPage() {
       category: "",
       subCategory: "",
       price: "",
+      gstRatePercent: "",
+      hsnCode: "",
+      installationGstRatePercent: "",
+      installationSacCode: "",
       stock: 0,
       manufacturer: "",
       seller: "Fixxer OEM Hub",
@@ -141,7 +149,7 @@ export default function AdminSparePartsPage() {
         <div style={{ display: "flex", gap: 8 }}>
           <Link href="/admin/part-help" className="admin-btn admin-btn-secondary admin-btn-sm">
             <span className="material-symbols-outlined" style={{ fontSize: 16 }}>support_agent</span>
-            Part Help Requests
+            Customer Part Help
           </Link>
           <Link href="/admin/orders" className="admin-btn admin-btn-secondary admin-btn-sm">
             <span className="material-symbols-outlined" style={{ fontSize: 16 }}>package_2</span>
@@ -271,6 +279,10 @@ export default function AdminSparePartsPage() {
                 { key: "category", label: "Category", full: false },
                 { key: "subCategory", label: "Sub Category", full: false },
                 { key: "price", label: "Price per unit (₹)", full: false, type: "number" },
+                { key: "gstRatePercent", label: "Verified GST rate (%)", full: false, type: "number" },
+                { key: "hsnCode", label: "Verified HSN code", full: false },
+                { key: "installationGstRatePercent", label: "Installation GST rate (%)", full: false, type: "number" },
+                { key: "installationSacCode", label: "Installation SAC code", full: false },
                 { key: "stock", label: "Stock", full: false, type: "number" },
                 { key: "manufacturer", label: "Manufacturer", full: false },
                 { key: "seller", label: "Seller", full: false },
@@ -286,7 +298,7 @@ export default function AdminSparePartsPage() {
                   <input
                     className="admin-input"
                     type={field.type || "text"}
-                    value={editModal[field.key] || ""}
+                    value={editModal[field.key] ?? ""}
                     onChange={(e) => setEditModal({ ...editModal, [field.key]: e.target.value })}
                   />
                 </div>

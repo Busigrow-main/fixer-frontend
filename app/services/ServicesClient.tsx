@@ -62,6 +62,7 @@ export default function ServicesClient({ initialServices = [], isBannerOnly = fa
                           From
                         </p>
                         <p className="mt-0.5 text-base font-black leading-none text-primary">{s.startingPrice}</p>
+                        <p className="mt-1 text-[9px] text-on-surface-variant">Price inclusive of GST</p>
                       </div>
                     </div>
 
@@ -145,6 +146,7 @@ export default function ServicesClient({ initialServices = [], isBannerOnly = fa
                           Starts at
                         </p>
                         <p className="text-lg font-black leading-tight text-primary">{s.startingPrice}</p>
+                        <p className="text-[10px] text-on-surface-variant">Price inclusive of GST</p>
                       </div>
                     </div>
 

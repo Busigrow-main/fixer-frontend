@@ -210,8 +210,8 @@ export function ACDetailMobile({
           </div>
 
           <p className="mt-3 text-[9px] leading-4 text-slate-400">
-            Final availability, delivery and installation
-            details are confirmed by Fixxer after your enquiry.
+            Price inclusive of GST. Final availability, delivery and
+            installation details are confirmed by Fixxer after your enquiry.
           </p>
         </section>
 
@@ -269,6 +269,7 @@ export function ACDetailMobile({
               description="Warranty coverage is shown for quick comparison."
             />
           </div>
+
         </section>
 
         {/* Description */}

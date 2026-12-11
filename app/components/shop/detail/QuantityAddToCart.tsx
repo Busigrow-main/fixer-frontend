@@ -28,7 +28,7 @@ export default function QuantityAddToCart({ qty, onQty, onAdd, max = 10, disable
     <div className="mobile-bottom-cta fixed inset-x-0 z-40 border-t border-zinc-200 bg-white/95 px-3 py-2 shadow-[0_-8px_24px_-20px_rgba(0,0,0,.35)] backdrop-blur lg:hidden">
       <div className="mx-auto flex max-w-[1280px] items-center gap-2 sm:gap-4">
       <div className="hidden min-w-0 flex-1 sm:block">
-        <p className="text-[11px] font-medium text-zinc-500">Price</p>
+        <p className="text-[11px] font-medium text-zinc-500">Price incl. GST</p>
         <p className="truncate text-lg font-semibold text-zinc-900">₹{price.toLocaleString("en-IN")}</p>
       </div>
       <div className="flex shrink-0 items-center rounded-xl border border-zinc-200" role="group" aria-label="Quantity">

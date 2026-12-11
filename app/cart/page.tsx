@@ -30,7 +30,16 @@ type CartItem = {
 type Coupon = { code: string; title: string; discountText: string };
 type Cart = { cartId: string; items: CartItem[]; coupons: Coupon[]; itemsSubtotal: number; installationCharge: number; discount: number; total: number };
 type InstallOption = { id: string; label: string; charge: number; included: boolean };
-type Quote = { serviceable: boolean; deliveryCharge: number; itemsSubtotal: number; installationCharge: number; discount: number; total: number; issues: string[] };
+type Quote = {
+  serviceable: boolean;
+  deliveryCharge: number;
+  itemsSubtotal: number;
+  installationCharge: number;
+  discount: number;
+  total: number;
+  issues: string[];
+  taxBreakdown?: { taxableValue: number; taxAmount: number; cgstAmount: number; sgstAmount: number; igstAmount: number; taxConfigurationComplete: boolean };
+};
 
 const money = (amount: number) => `₹${Number(amount || 0).toLocaleString("en-IN")}`;
 
@@ -278,6 +287,15 @@ export default function CartPage() {
                   <div className="flex justify-between gap-3 text-zinc-600"><span>Delivery charges</span><button type="button" onClick={() => setShowPincodeEntry((open) => !open)} className={quote?.serviceable ? "font-medium text-emerald-700" : "font-medium text-teal-700 underline underline-offset-2"}>{quoteLoading ? "Checking…" : quote?.serviceable ? (quote.deliveryCharge ? money(quote.deliveryCharge) : "Free") : "Check pincode"}</button></div>
                   {(quote?.discount ?? cart.discount) > 0 && <div className="flex justify-between gap-3 text-emerald-700"><span>Discount</span><span>−{money(quote?.discount ?? cart.discount)}</span></div>}
                 </div>
+                <p className="mt-2 text-[11px] text-zinc-500">Price inclusive of GST. The total shown is the final amount payable.</p>
+                {quote?.taxBreakdown && <div className="mt-2 space-y-1 rounded-lg bg-zinc-50 p-2.5 text-xs text-zinc-600">
+                  <div className="flex justify-between"><span>Taxable value</span><span>{money(quote.taxBreakdown.taxableValue)}</span></div>
+                  {quote.taxBreakdown.igstAmount > 0 ? <div className="flex justify-between"><span>IGST included</span><span>{money(quote.taxBreakdown.igstAmount)}</span></div> : <>
+                    {quote.taxBreakdown.cgstAmount > 0 && <div className="flex justify-between"><span>CGST included</span><span>{money(quote.taxBreakdown.cgstAmount)}</span></div>}
+                    {quote.taxBreakdown.sgstAmount > 0 && <div className="flex justify-between"><span>SGST included</span><span>{money(quote.taxBreakdown.sgstAmount)}</span></div>}
+                  </>}
+                  {!quote.taxBreakdown.taxConfigurationComplete && <p className="text-amber-700">Some GST details are pending verified catalog settings.</p>}
+                </div>}
                 <div className="mt-3 flex items-center justify-between gap-3 text-[17px] font-semibold text-zinc-950"><span>Total</span><span>{quoteLoading ? <LoaderCircle className="h-5 w-5 animate-spin" /> : money(finalTotal)}</span></div>
                 <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">Final delivery availability is confirmed for your pincode during checkout.</p>
                 <Link href="/checkout" className="mt-4 hidden h-12 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-medium text-white shadow-md transition hover:brightness-105 lg:flex"><ShieldCheck className="h-4 w-4" /> Proceed to checkout <ArrowRight className="h-4 w-4" /></Link>

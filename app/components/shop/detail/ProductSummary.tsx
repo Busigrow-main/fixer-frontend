@@ -62,7 +62,7 @@ export default function ProductSummary({ name, price, mrp, rating, reviews, desc
           <span className="rounded-md bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">{off}% off</span>
         )}
       </div>
-      <p className="mt-1 text-xs text-zinc-500">Inclusive of taxes{warrantyInWords(warrantyMonths) ? ` · ${warrantyInWords(warrantyMonths)}` : ""}</p>
+      <p className="mt-1 text-xs text-zinc-500">Price inclusive of GST{warrantyInWords(warrantyMonths) ? ` · ${warrantyInWords(warrantyMonths)}` : ""}</p>
 
       <p className="mt-2.5 text-[13px] leading-relaxed text-zinc-600">{description}</p>
     </div>

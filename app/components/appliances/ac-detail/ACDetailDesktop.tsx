@@ -234,8 +234,8 @@ export function ACDetailDesktop({
               </div>
 
               <p className="mt-3 text-[10px] leading-4 text-slate-400">
-                Final availability, delivery and installation
-                details are confirmed by Fixxer after your enquiry.
+                Price inclusive of GST. Final availability, delivery
+                and installation details are confirmed by Fixxer after your enquiry.
               </p>
             </div>
 

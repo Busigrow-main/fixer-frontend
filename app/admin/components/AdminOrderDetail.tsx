@@ -8,8 +8,6 @@ import { API_URL } from "@/app/config";
 import ConfirmActionDialog from "@/app/components/ConfirmActionDialog";
 import {
   DEFAULT_INVOICE_SELLER,
-  DEFAULT_PLACE_OF_SUPPLY,
-  DEFAULT_SUPPLY_TYPE,
   type InvoiceSoldBy,
   type InvoiceSupplyType,
   openOrderInvoice,
@@ -22,6 +20,15 @@ import {
   formatInr,
   normalizeBillLines,
 } from "@/app/lib/order-bill";
+
+function storedSupplyType(invoice: any): InvoiceSupplyType | "" {
+  if (invoice?.supplyType === "INTER" || invoice?.supplyType === "INTRA") {
+    return invoice.supplyType;
+  }
+  if (Number(invoice?.igstAmount) > 0) return "INTER";
+  if (Number(invoice?.cgstAmount) > 0 || Number(invoice?.sgstAmount) > 0) return "INTRA";
+  return "";
+}
 
 export function AdminOrderDetail({
   backHref,
@@ -38,10 +45,10 @@ export function AdminOrderDetail({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [lineItems, setLineItems] = useState<BillLineItem[]>([]);
-  const [taxPercent, setTaxPercent] = useState(0);
+  const [taxPercent, setTaxPercent] = useState<number | undefined>(undefined);
   const [notes, setNotes] = useState("");
-  const [placeOfSupply, setPlaceOfSupply] = useState(DEFAULT_PLACE_OF_SUPPLY);
-  const [supplyType, setSupplyType] = useState<InvoiceSupplyType>(DEFAULT_SUPPLY_TYPE);
+  const [placeOfSupply, setPlaceOfSupply] = useState("");
+  const [supplyType, setSupplyType] = useState<InvoiceSupplyType | "">("");
   const [soldBy, setSoldBy] = useState<InvoiceSoldBy>(DEFAULT_INVOICE_SELLER);
   const [editSoldBy, setEditSoldBy] = useState(false);
   const [message, setMessage] = useState("");
@@ -71,15 +78,11 @@ export function AdminOrderDetail({
         setNotes(data.invoiceData.notes ?? "");
       } else {
         setLineItems(buildDefaultBillLines(data));
-        setTaxPercent(0);
+        setTaxPercent(undefined);
         setNotes("");
       }
-      setPlaceOfSupply(
-        data.invoiceData?.placeOfSupply?.trim() || DEFAULT_PLACE_OF_SUPPLY,
-      );
-      setSupplyType(
-        data.invoiceData?.supplyType === "INTER" ? "INTER" : DEFAULT_SUPPLY_TYPE,
-      );
+      setPlaceOfSupply(data.invoiceData?.placeOfSupply?.trim() || "");
+      setSupplyType(storedSupplyType(data.invoiceData));
       setSoldBy(resolveInvoiceSeller(data));
       setEditSoldBy(false);
     } catch {
@@ -97,7 +100,7 @@ export function AdminOrderDetail({
     () =>
       computeBillTotals(lineItems, taxPercent, {
         priceMode: "INCLUSIVE",
-        supplyType,
+        supplyType: supplyType || undefined,
       }),
     [lineItems, taxPercent, supplyType],
   );
@@ -120,8 +123,8 @@ export function AdminOrderDetail({
     lineItems: normalizeBillLines(lineItems),
     taxPercent,
     notes,
-    placeOfSupply: placeOfSupply.trim() || DEFAULT_PLACE_OF_SUPPLY,
-    supplyType,
+    placeOfSupply: placeOfSupply.trim(),
+    supplyType: supplyType || undefined,
     priceMode: "INCLUSIVE" as const,
     soldBy: {
       name: soldBy.name.trim(),
@@ -141,12 +144,8 @@ export function AdminOrderDetail({
     );
     setTaxPercent(data.invoiceData?.taxPercent ?? taxPercent);
     setNotes(data.invoiceData?.notes ?? notes);
-    setPlaceOfSupply(
-      data.invoiceData?.placeOfSupply?.trim() || placeOfSupply || DEFAULT_PLACE_OF_SUPPLY,
-    );
-    setSupplyType(
-      data.invoiceData?.supplyType === "INTER" ? "INTER" : "INTRA",
-    );
+    setPlaceOfSupply(data.invoiceData?.placeOfSupply?.trim() || placeOfSupply);
+    setSupplyType(storedSupplyType(data.invoiceData) || supplyType);
     setSoldBy(resolveInvoiceSeller(data));
   };
 
@@ -155,12 +154,19 @@ export function AdminOrderDetail({
     invoiceData: {
       ...(base?.invoiceData || {}),
       ...billPayload(),
-      ...computeBillTotals(lineItems, taxPercent),
+      ...computeBillTotals(lineItems, taxPercent, {
+        priceMode: "INCLUSIVE",
+        supplyType: supplyType || undefined,
+      }),
     },
   });
 
   const saveBill = async (quiet = false) => {
     if (!token || !id) return null;
+    if (!placeOfSupply.trim() || !supplyType) {
+      setMessage("Enter the verified customer place of supply and select the correct supply type before saving.");
+      return null;
+    }
     setSaving(true);
     if (!quiet) setMessage("");
     try {
@@ -204,7 +210,7 @@ export function AdminOrderDetail({
   const markDeliveredWithPreview = async () => {
     if (!token || !id || savingStatus) return;
     const saved = await saveBill(true);
-    if (!saved && !order) return;
+    if (!saved) return;
     openOrderInvoice(previewOrderSnapshot(saved || order));
     setConfirmAction("deliver");
   };
@@ -689,6 +695,9 @@ export function AdminOrderDetail({
             <thead>
               <tr>
                 <th>Description</th>
+                <th style={{ width: 90 }}>Type</th>
+                <th style={{ width: 130 }}>HSN / SAC</th>
+                <th style={{ width: 95 }}>GST %</th>
                 <th style={{ width: 96 }}>Qty</th>
                 <th style={{ width: 120 }}>Rate (₹)</th>
                 <th style={{ width: 100 }}>Amount</th>
@@ -706,16 +715,46 @@ export function AdminOrderDetail({
                     />
                   </td>
                   <td>
+                    <select
+                      className="admin-input admin-select"
+                      value={row.classificationType || "HSN"}
+                      onChange={(e) => updateLine(index, { classificationType: e.target.value as "HSN" | "SAC" })}
+                    >
+                      <option value="HSN">HSN</option>
+                      <option value="SAC">SAC</option>
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      className="admin-input"
+                      value={row.hsn || ""}
+                      onChange={(e) => updateLine(index, { hsn: e.target.value.toUpperCase() })}
+                      placeholder="Verified code"
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.01"
+                      className="admin-input"
+                      value={row.taxPercent ?? ""}
+                      onChange={(e) => updateLine(index, { taxPercent: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value) || 0) })}
+                      placeholder={taxPercent ? String(taxPercent) : "Rate"}
+                    />
+                  </td>
+                  <td>
                     <input
                       type="text"
-                      inputMode="numeric"
+                      inputMode="decimal"
                       className="admin-input"
                       style={{ textAlign: "center", color: "var(--admin-text)" }}
-                      value={String(Math.max(1, Number(row.quantity) || 1))}
+                      value={String(Math.max(0.001, Number(row.quantity) || 1))}
                       onChange={(e) => {
-                        const nextQuantity = Number.parseInt(e.target.value, 10);
+                        const nextQuantity = Number.parseFloat(e.target.value);
                         updateLine(index, {
-                          quantity: Number.isFinite(nextQuantity) && nextQuantity > 0
+                          quantity: Number.isFinite(nextQuantity) && nextQuantity >= 0.001
                             ? nextQuantity
                             : 1,
                         });
@@ -736,7 +775,7 @@ export function AdminOrderDetail({
                     />
                   </td>
                   <td style={{ fontWeight: 600, verticalAlign: "middle", fontVariantNumeric: "tabular-nums" }}>
-                    {formatInr((Number(row.quantity) || 1) * (Number(row.unitPrice) || 0))}
+                    {formatInr(Math.max(0, (Number(row.quantity) || 1) * (Number(row.unitPrice) || 0) - (Number(row.discountAmount) || 0)))}
                   </td>
                   <td>
                     <button
@@ -774,7 +813,7 @@ export function AdminOrderDetail({
               max={100}
               className="admin-input"
               value={taxPercent}
-              onChange={(e) => setTaxPercent(Number(e.target.value) || 0)}
+              onChange={(e) => setTaxPercent(e.target.value === "" ? undefined : Math.max(0, Number(e.target.value) || 0))}
               list="gst-standard-rates"
             />
             <datalist id="gst-standard-rates">
@@ -791,9 +830,10 @@ export function AdminOrderDetail({
               className="admin-input admin-select"
               value={supplyType}
               onChange={(e) =>
-                setSupplyType(e.target.value === "INTER" ? "INTER" : "INTRA")
+                setSupplyType(e.target.value === "INTER" ? "INTER" : e.target.value === "INTRA" ? "INTRA" : "")
               }
             >
+              <option value="">Select verified supply type</option>
               <option value="INTRA">Intra-state (CGST + SGST)</option>
               <option value="INTER">Inter-state (IGST)</option>
             </select>
@@ -804,7 +844,7 @@ export function AdminOrderDetail({
               className="admin-input"
               value={placeOfSupply}
               onChange={(e) => setPlaceOfSupply(e.target.value)}
-              placeholder="e.g. Bihar, West Bengal"
+              placeholder="Customer state (required)"
             />
           </div>
           <div>
@@ -910,13 +950,19 @@ export function AdminOrderDetail({
             <p style={{ margin: "4px 0", color: "var(--admin-text-dim)" }}>
               Display / charged total stays inclusive
             </p>
-            <p style={{ margin: "4px 0" }}>Taxable value: {formatInr(totals.taxableValue)}</p>
+              <p style={{ margin: "4px 0" }}>Taxable value: {formatInr(totals.taxableValue)}</p>
             {totals.taxAmount > 0 && (
               <p style={{ margin: "4px 0" }}>
                 {supplyType === "INTER"
-                  ? `IGST @ ${totals.igstRate}%`
-                  : `CGST ${formatInr(totals.cgstAmount)} + SGST ${formatInr(totals.sgstAmount)}`}
-                : {formatInr(totals.taxAmount)}
+                  ? `IGST included: ${formatInr(Number(totals.igstAmount) || 0)}`
+                  : supplyType === "INTRA"
+                    ? `CGST included: ${formatInr(Number(totals.cgstAmount) || 0)} + SGST included: ${formatInr(Number(totals.sgstAmount) || 0)}`
+                    : `GST included: ${formatInr(totals.taxAmount)} · supply type pending`}
+              </p>
+            )}
+            {!totals.taxConfigurationComplete && (
+              <p style={{ margin: "4px 0", color: "#a16207" }}>
+                Verify the GST rate, HSN/SAC code, and place-of-supply details. The amount shown remains the customer price.
               </p>
             )}
             <p style={{ margin: "8px 0 0", fontWeight: 800, fontSize: 18 }}>

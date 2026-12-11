@@ -1679,7 +1679,7 @@ export default function BookingDetailPage() {
               </div>
 
               {additionalCharges.map((charge, idx) => (
-                <div key={charge._id || `charge-${idx}`} style={{ display: "grid", gridTemplateColumns: "1fr 100px 32px", gap: 12, alignItems: 'center' }}>
+                <div key={charge._id || `charge-${idx}`} style={{ display: "grid", gridTemplateColumns: "minmax(120px, 1fr) 90px 78px 120px 32px", gap: 8, alignItems: 'center' }}>
                   <input 
                     className="admin-input"
                     style={{ height: 32, padding: '4px 8px' }}
@@ -1703,6 +1703,36 @@ export default function BookingDetailPage() {
                     }}
                     disabled={sheetReadOnly}
                   />
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.01"
+                    className="admin-input"
+                    style={{ height: 32, padding: '4px 8px', textAlign: 'right' }}
+                    value={charge.taxPercent ?? ""}
+                    placeholder="GST %"
+                    aria-label="Additional charge GST rate"
+                    onChange={e => {
+                      const newCharges = [...additionalCharges];
+                      newCharges[idx].taxPercent = e.target.value === "" ? undefined : Number(e.target.value);
+                      setAdditionalCharges(newCharges);
+                    }}
+                    disabled={sheetReadOnly}
+                  />
+                  <input
+                    className="admin-input"
+                    style={{ height: 32, padding: '4px 8px' }}
+                    value={charge.sacCode || ""}
+                    placeholder="Verified SAC"
+                    aria-label="Additional charge SAC code"
+                    onChange={e => {
+                      const newCharges = [...additionalCharges];
+                      newCharges[idx].sacCode = e.target.value.toUpperCase();
+                      setAdditionalCharges(newCharges);
+                    }}
+                    disabled={sheetReadOnly}
+                  />
                   {!sheetReadOnly && (
                     <button 
                       className="admin-btn admin-btn-ghost admin-btn-sm"
@@ -1719,7 +1749,7 @@ export default function BookingDetailPage() {
                 <button 
                    className="admin-btn admin-btn-ghost admin-btn-sm"
                    style={{ fontSize: 11, alignSelf: 'flex-start' }}
-                   onClick={() => setAdditionalCharges([...additionalCharges, { label: "New Charge", amount: 0 }])}
+                   onClick={() => setAdditionalCharges([...additionalCharges, { label: "New Charge", amount: 0, taxPercent: undefined, sacCode: "" }])}
                 >
                   + Add Other Charge
                 </button>
@@ -1759,17 +1789,14 @@ export default function BookingDetailPage() {
                   Number(serviceFee || 0) +
                   additionalCharges.reduce((sum, c) => sum + (Number(c.amount) || 0), 0) +
                   Number(booking.invoiceData?.partsTotal || 0);
-                const grand =
-                  booking.invoiceData?.totalAmount != null && Number(booking.invoiceData.taxAmount) > 0
-                    ? Number(booking.invoiceData.totalAmount)
-                    : gst && gst.taxAmount > 0
-                      ? taxable + gst.taxAmount
-                      : taxable;
+                const grand = booking.invoiceData?.totalAmount != null
+                  ? Number(booking.invoiceData.totalAmount)
+                  : taxable + Number(gst?.taxAmount || 0);
                 return (
                   <>
                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginTop: 8 }}>
-                      <span style={{ color: "var(--admin-text-dim)" }}>Taxable (pre-GST)</span>
-                      <span style={{ fontWeight: 600 }}>{formatInr(taxable)}</span>
+                      <span style={{ color: "var(--admin-text-dim)" }}>Taxable value</span>
+                      <span style={{ fontWeight: 600 }}>{formatInr(Number(booking.invoiceData?.taxableValue ?? taxable))}</span>
                     </div>
                     {gst && gst.taxAmount > 0 && (
                       <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 8, fontSize: 13 }}>
@@ -1779,22 +1806,27 @@ export default function BookingDetailPage() {
                             <span style={{ fontWeight: 600 }}>{gst.sacCode}</span>
                           </div>
                         )}
-                        {gst.igstAmount > 0 ? (
+                        {gst.supplyType === "INTER" ? (
                           <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span style={{ color: "var(--admin-text-dim)" }}>IGST {gst.taxPercent}% (added)</span>
+                            <span style={{ color: "var(--admin-text-dim)" }}>IGST{gst.taxPercent == null ? "" : ` ${gst.taxPercent}%`} (included)</span>
                             <span style={{ fontWeight: 600 }}>{formatInr(gst.igstAmount)}</span>
                           </div>
-                        ) : (
+                        ) : gst.supplyType === "INTRA" ? (
                           <>
                             <div style={{ display: "flex", justifyContent: "space-between" }}>
-                              <span style={{ color: "var(--admin-text-dim)" }}>CGST {gst.taxPercent / 2}% (added)</span>
+                              <span style={{ color: "var(--admin-text-dim)" }}>CGST{gst.taxPercent == null ? "" : ` ${gst.taxPercent / 2}%`} (included)</span>
                               <span style={{ fontWeight: 600 }}>{formatInr(gst.cgstAmount)}</span>
                             </div>
                             <div style={{ display: "flex", justifyContent: "space-between" }}>
-                              <span style={{ color: "var(--admin-text-dim)" }}>SGST {gst.taxPercent / 2}% (added)</span>
+                              <span style={{ color: "var(--admin-text-dim)" }}>SGST{gst.taxPercent == null ? "" : ` ${gst.taxPercent / 2}%`} (included)</span>
                               <span style={{ fontWeight: 600 }}>{formatInr(gst.sgstAmount)}</span>
                             </div>
                           </>
+                        ) : (
+                          <div style={{ display: "flex", justifyContent: "space-between", color: "#a16207" }}>
+                            <span>GST included · supply type pending</span>
+                            <span style={{ fontWeight: 600 }}>{formatInr(gst.taxAmount)}</span>
+                          </div>
                         )}
                       </div>
                     )}
@@ -1803,8 +1835,40 @@ export default function BookingDetailPage() {
                       <span style={{ color: "var(--admin-primary)" }}>{formatInr(grand)}</span>
                     </div>
                     <div style={{ fontSize: 11, color: "var(--admin-text-dim)" }}>
-                      Service + parts are pre-GST. {gst?.taxPercent || 18}% GST is added on top (unlike shop prices).
+                      Price inclusive of GST. The customer total is the final payable amount.
                     </div>
+                    {booking.invoiceData?.taxConfigurationComplete === false && (
+                      <div style={{ fontSize: 11, color: "#a16207" }}>
+                        GST rate, HSN/SAC, or place-of-supply configuration is pending for some lines.
+                      </div>
+                    )}
+                    {!!booking.invoiceData?.lineItems?.length && (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
+                        {(booking.invoiceData.lineItems as any[]).map((line, index) => (
+                          <div key={`${line.description}-${index}`} style={{ borderTop: "1px solid var(--admin-border)", paddingTop: 6, fontSize: 12 }}>
+                            <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                              <span>{line.description} · Qty {line.quantity}</span>
+                              <strong>{formatInr(Number(line.grossAmount ?? line.amount) || 0)}</strong>
+                            </div>
+                            {line.taxableAmount == null ? (
+                              <div style={{ color: "#a16207" }}>GST details pending verified rate and HSN/SAC configuration.</div>
+                            ) : (
+                              <div style={{ color: "var(--admin-text-dim)" }}>
+                                Taxable {formatInr(Number(line.taxableAmount) || 0)}
+                                {line.supplyType === "INTER" || Number(line.igstAmount) > 0
+                                  ? ` · IGST ${formatInr(Number(line.igstAmount))} included`
+                                  : (line.supplyType === "INTRA" || booking.invoiceData?.supplyType === "INTRA") && Number(line.taxAmount) > 0
+                                    ? ` · CGST ${formatInr(Number(line.cgstAmount))} + SGST ${formatInr(Number(line.sgstAmount))} included`
+                                    : Number(line.taxAmount) > 0
+                                      ? ` · GST included ${formatInr(Number(line.taxAmount))}; supply type pending`
+                                    : " · GST 0.00"}
+                              </div>
+                            )}
+                            {line.classificationCode ? <div style={{ color: "var(--admin-text-dim)" }}>{line.classificationType || "HSN/SAC"} {line.classificationCode}</div> : null}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </>
                 );
               })()}

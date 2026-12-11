@@ -11,6 +11,16 @@ export type BillLineItem = {
   amount?: number;
   taxableAmount?: number;
   taxAmount?: number;
+  taxPercent?: number;
+  hsn?: string;
+  classificationType?: "HSN" | "SAC";
+  discountAmount?: number;
+  discountEligible?: boolean;
+  cgstAmount?: number;
+  sgstAmount?: number;
+  igstAmount?: number;
+  supplyType?: GstSupplyType;
+  taxConfigurationComplete?: boolean;
 };
 
 export function formatInr(amount: number): string {
@@ -21,10 +31,10 @@ export function normalizeBillLines(
   lineItems: Array<Partial<BillLineItem>> = [],
   fallbackQuantity = 1,
 ): BillLineItem[] {
-  const defaultQuantity = Math.max(1, Number(fallbackQuantity) || 1);
+  const defaultQuantity = Math.max(0.001, Number(fallbackQuantity) || 1);
 
   return lineItems.map((row) => {
-    const quantity = Math.max(1, Number(row.quantity) || defaultQuantity);
+    const quantity = Math.max(0.001, Number(row.quantity) || defaultQuantity);
     const unitPrice = Math.max(0, Number(row.unitPrice) || 0);
 
     return {
@@ -34,6 +44,18 @@ export function normalizeBillLines(
       amount: row.amount != null
         ? Number(row.amount) || 0
         : Math.round(quantity * unitPrice * 100) / 100,
+      taxableAmount: row.taxableAmount,
+      taxAmount: row.taxAmount,
+      taxPercent: row.taxPercent,
+      hsn: row.hsn,
+      classificationType: row.classificationType,
+      discountAmount: row.discountAmount,
+      discountEligible: row.discountEligible,
+      cgstAmount: row.cgstAmount,
+      sgstAmount: row.sgstAmount,
+      igstAmount: row.igstAmount,
+      supplyType: row.supplyType,
+      taxConfigurationComplete: row.taxConfigurationComplete,
     };
   });
 }
@@ -44,7 +66,7 @@ export function normalizeBillLines(
  */
 export function computeBillTotals(
   lineItems: BillLineItem[],
-  taxPercent = 0,
+  taxPercent?: number,
   options?: {
     priceMode?: GstPriceMode;
     supplyType?: GstSupplyType;
@@ -54,7 +76,7 @@ export function computeBillTotals(
     lineItems: normalizeBillLines(lineItems),
     taxPercent,
     priceMode: options?.priceMode ?? "INCLUSIVE",
-    supplyType: options?.supplyType ?? "INTRA",
+    supplyType: options?.supplyType,
   });
 
   return {
@@ -71,6 +93,8 @@ export function computeBillTotals(
     igstRate: invoice.igstRate,
     priceMode: invoice.priceMode,
     supplyType: invoice.supplyType,
+    taxConfigurationComplete: invoice.taxConfigurationComplete,
+    taxConfigurationIssues: invoice.taxConfigurationIssues,
   };
 }
 
@@ -84,6 +108,9 @@ export function buildDefaultBillLines(order: any): BillLineItem[] {
           : item.name,
         quantity: item.quantity ?? 1,
         unitPrice: Number(item.price) || 0,
+        taxPercent: item.gstRatePercentAtPurchase,
+        hsn: item.hsnCodeAtPurchase,
+        classificationType: "HSN",
       },
     ]);
   }
@@ -95,6 +122,9 @@ export function buildDefaultBillLines(order: any): BillLineItem[] {
       description: part?.name || "Spare Part",
       quantity: row.quantity ?? 1,
       unitPrice: Math.round((pricePaise / 100) * 100) / 100,
+      taxPercent: row.gstRatePercentAtPurchase ?? part?.gstRatePercent,
+      hsn: row.hsnCodeAtPurchase ?? part?.hsnCode,
+      classificationType: "HSN",
     };
   }));
 }

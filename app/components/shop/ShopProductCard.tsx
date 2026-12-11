@@ -163,6 +163,7 @@ export default function ShopProductCard({ part, onRequest, inCart = false }: Sho
                   <p className="text-[15px] font-semibold leading-none tracking-[-0.02em] text-[#1d1d1f] tabular-nums">
                     ₹{part.price!.toLocaleString("en-IN")}
                   </p>
+                  <p className="mt-1 text-[9px] text-zinc-500">Price inclusive of GST</p>
                   {hasMrp && (
                     <p className="mt-1 flex items-baseline gap-1 whitespace-nowrap text-[10px] leading-none tabular-nums">
                       <span className="text-[#aeaeb2] line-through">₹{part.mrp!.toLocaleString("en-IN")}</span>
@@ -233,10 +234,13 @@ export default function ShopProductCard({ part, onRequest, inCart = false }: Sho
             <div className="flex items-end justify-between gap-3">
               <div className="min-w-0">
                 {hasPrice ? (
-                  <p className="flex flex-wrap items-baseline gap-x-2">
+                  <>
+                    <p className="flex flex-wrap items-baseline gap-x-2">
                     <span className="text-lg font-semibold tracking-tight text-zinc-950">₹{part.price!.toLocaleString("en-IN")}</span>
                     {hasMrp && <span className="text-xs text-zinc-400 line-through">₹{part.mrp!.toLocaleString("en-IN")}</span>}
-                  </p>
+                    </p>
+                    <p className="mt-1 text-[9px] text-zinc-500">Price inclusive of GST</p>
+                  </>
                 ) : (
                   <p className="text-sm font-medium text-zinc-700">Price on request</p>
                 )}

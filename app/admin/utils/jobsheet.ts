@@ -1,6 +1,4 @@
 import {
-  FIXXER_SERVICE_GST_PERCENT,
-  fixxerServiceSac,
   readServiceInvoiceGst,
   serviceGstBillTotalsHtml,
   serviceGstJobSheetRows,
@@ -62,9 +60,7 @@ export function openJobSheet(booking: any) {
   `;
   const invoiceAmount = booking.invoiceData?.totalAmount ? `INR ${booking.invoiceData.totalAmount}` : "____________";
   const gst = readServiceInvoiceGst(booking.invoiceData);
-  const sacCode =
-    gst?.sacCode ||
-    fixxerServiceSac(booking.serviceId?.slug || booking.serviceId?.name || serviceName);
+  const sacCode = gst?.sacCode;
   const gstFootRows = serviceGstJobSheetRows(booking.invoiceData);
 
   const html = `<!DOCTYPE html>
@@ -206,7 +202,7 @@ export function openJobSheet(booking: any) {
             <tr><td class="lbl">Expiry Date:</td><td>${booking.jobDetails?.contractExpiryDate || ""}</td></tr>
             <tr><td class="lbl">Visit Category:</td><td>${booking.jobDetails?.visitCategory || ""}</td></tr>
             <tr><td class="lbl">Invoice Number:</td><td>${booking.jobDetails?.invoiceNumber || ""}</td></tr>
-            <tr><td class="lbl">SAC / GST:</td><td>${sacCode} · ${gst?.taxPercent || FIXXER_SERVICE_GST_PERCENT}% added on top</td></tr>
+            <tr><td class="lbl">SAC / GST:</td><td>${sacCode ? `SAC ${sacCode} · ` : "Classification pending · "}${gst?.taxPercent == null ? gst?.taxConfigurationComplete === false ? "GST configuration pending" : "GST rates shown per line" : `${gst.taxPercent}% included`}</td></tr>
             <tr><td class="lbl">UID No:</td><td style="font-size:8px; word-break:break-all;">${fullId}</td></tr>
           </table>
         </td>
@@ -295,12 +291,12 @@ export function openJobSheet(booking: any) {
         </tr>
         ${gstFootRows}
         <tr>
-          <td colspan="5" style="border-left:none; text-align:right; font-weight:bold; font-size:10px;">Total (GST added) :</td>
+          <td colspan="5" style="border-left:none; text-align:right; font-weight:bold; font-size:10px;">Total payable (GST included):</td>
           <td style="text-align:right;">${booking.invoiceData?.totalAmount || 0}</td>
         </tr>
         <tr>
           <td colspan="6" style="border-left:none; text-align:right; font-size:8px; color:#555;" class="lbl">
-            Service amounts are pre-GST. GST is added on top of the taxable value.
+            Price inclusive of GST. The displayed total is the final amount payable.
           </td>
         </tr>
       </tfoot>
@@ -374,11 +370,13 @@ export function openJobSheet(booking: any) {
           ${
             gst && gst.taxAmount > 0
               ? `<div style="margin-top:8px; font-size:8.5px; color:#444;">
-            SAC ${sacCode} · Taxable ₹${gst.taxableValue.toLocaleString("en-IN")} ·
+            ${sacCode ? `SAC ${sacCode} · ` : ""}Taxable ₹${gst.taxableValue.toLocaleString("en-IN")} ·
             ${
-              gst.igstAmount > 0
-                ? `IGST ${gst.taxPercent}% ₹${gst.igstAmount.toLocaleString("en-IN")}`
-                : `CGST ₹${gst.cgstAmount.toLocaleString("en-IN")} + SGST ₹${gst.sgstAmount.toLocaleString("en-IN")}`
+              gst.supplyType === "INTER"
+                ? `IGST${gst.taxPercent == null ? "" : ` ${gst.taxPercent}%`} ₹${gst.igstAmount.toLocaleString("en-IN")}`
+                : gst.supplyType === "INTRA"
+                  ? `CGST ₹${gst.cgstAmount.toLocaleString("en-IN")} + SGST ₹${gst.sgstAmount.toLocaleString("en-IN")}`
+                  : `GST included ₹${gst.taxAmount.toLocaleString("en-IN")} · supply type pending`
             }
           </div>`
               : ""
@@ -438,10 +436,15 @@ export function openRetailInvoice(booking: any) {
   const visits = booking.visits || [];
   const allParts = visits.flatMap((v: any) => v.partsUsed || []);
   const gst = readServiceInvoiceGst(booking.invoiceData);
-  const sacCode =
-    gst?.sacCode ||
-    fixxerServiceSac(booking.serviceId?.slug || booking.serviceId?.name);
+  const sacCode = gst?.sacCode;
   const gstRows = serviceGstBillTotalsHtml(booking.invoiceData);
+  const snapshotItemsHtml = (booking.invoiceData?.lineItems || []).map((line: any) => `
+    <tr>
+      <td style="padding:12px; border:1px solid #eee;"><strong>${line.description || 'Repair charge'}</strong>${line.warrantyCovered ? ' <span style="font-size:10px;color:#16a34a;font-weight:700;">WARRANTY REPLACEMENT</span>' : ''}${line.classificationCode ? `<br><span style="font-size:11px;color:#666;">${line.classificationType || 'HSN/SAC'} ${line.classificationCode}</span>` : ''}</td>
+      <td style="padding:12px; border:1px solid #eee; text-align:right;">${line.quantity ?? 1}</td>
+      <td style="padding:12px; border:1px solid #eee; text-align:right;">₹${line.unitPrice ?? 0}</td>
+      <td style="padding:12px; border:1px solid #eee; text-align:right;">₹${line.grossAmount ?? line.amount ?? 0}</td>
+    </tr>`).join('');
 
   const itemsHtml = [
     // Service Fee
@@ -496,7 +499,8 @@ export function openRetailInvoice(booking: any) {
   table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
   th { text-align: left; background: #f4f4f5; padding: 12px; font-weight: 700; border: 1px solid #e4e4e7; }
   .totals { margin-left: auto; width: 300px; border-top: 2px solid #1a1a1a; padding-top: 15px; }
-  .total-row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; }
+  .total-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px; margin-bottom: 10px; font-size: 14px; }
+  .total-row > span:last-child { text-align: right; white-space: nowrap; }
   .grand-total { font-size: 20px; font-weight: 800; color: #e0133a; margin-top: 10px; border-top: 1px solid #e4e4e7; padding-top: 10px; }
   .footer { margin-top: 60px; padding-top: 30px; border-top: 1px solid #e4e4e7; font-size: 11px; color: #71717a; text-align: center; }
   .badge { display: inline-block; padding: 4px 12px; border-radius: 6px; background: #f4f4f5; font-weight: 700; font-size: 10px; text-transform: uppercase; }
@@ -517,7 +521,7 @@ export function openRetailInvoice(booking: any) {
       <h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -1px;">Tax Invoice / Service Bill</h1>
       <p style="margin: 4px 0 0 0; font-weight: 700; font-size: 16px;">#${invoiceNo}</p>
       <p style="margin: 2px 0 0 0; font-weight: 500; color: #71717a;">Date: ${date}</p>
-      <p style="margin: 6px 0 0 0; font-size: 12px; color: #71717a;">SAC ${sacCode} · GST ${gst?.taxPercent || FIXXER_SERVICE_GST_PERCENT}% added on top · ${gst?.supplyType === "INTER" ? "Inter-state (IGST)" : "Intra-state (CGST+SGST)"}</p>
+      <p style="margin: 6px 0 0 0; font-size: 12px; color: #71717a;">Price inclusive of GST · ${sacCode ? `SAC ${sacCode} · ` : "Classification pending · "}${gst?.taxConfigurationComplete === false ? "GST configuration pending" : gst?.taxPercent == null ? "GST breakdown shown per line" : `GST ${gst.taxPercent}%`} · ${gst?.supplyType === "INTER" ? "Inter-state (IGST)" : gst?.supplyType === "INTRA" ? "Intra-state (CGST+SGST)" : "Supply type pending configuration"}</p>
     </div>
   </div>
 
@@ -528,7 +532,7 @@ export function openRetailInvoice(booking: any) {
       <p style="color: #71717a;">Brand: <strong>${booking.productDetails?.brand || 'N/A'}</strong></p>
       <p style="color: #71717a;">Model: <strong>${booking.productDetails?.modelNumber || 'N/A'}</strong></p>
       <p style="color: #71717a;">Serial: <strong>${booking.productDetails?.serialNumber || 'N/A'}</strong></p>
-      <p style="color: #71717a;">SAC: <strong>${sacCode}</strong></p>
+      <p style="color: #71717a;">${sacCode ? `SAC: <strong>${sacCode}</strong>` : "Service classification pending configuration"}</p>
     </div>
     <div>
       <div class="section-title">Billed To</div>
@@ -549,17 +553,17 @@ export function openRetailInvoice(booking: any) {
       </tr>
     </thead>
     <tbody>
-      ${itemsHtml}
+        ${booking.invoiceData?.lineItems?.length ? snapshotItemsHtml : itemsHtml}
     </tbody>
   </table>
 
   <div class="totals">
     ${gstRows}
     <div class="total-row grand-total">
-      <span>Grand Total (GST added)</span>
+      <span>Final amount payable (GST included)</span>
       <span>₹${booking.invoiceData?.totalAmount || 0}</span>
     </div>
-    <p style="margin: 10px 0 0 0; font-size: 11px; color: #71717a;">Service amounts are pre-GST. GST is added on top of the taxable value.</p>
+    <p style="margin: 10px 0 0 0; font-size: 11px; color: #71717a;">Price inclusive of GST. The displayed total is the final amount payable.</p>
   </div>
 
   <div style="margin-top: 50px; padding: 30px; background: #fdfdfd; border-radius: 20px; border: 1px solid #f1f1f1; position: relative; overflow: hidden;">

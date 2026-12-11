@@ -26,7 +26,26 @@ type Order = {
   contactData?: { name?: string; phone?: string; email?: string; address?: string; notes?: string };
   items?: { quantity?: number; priceAtPurchase?: number | string; partId?: { name?: string; sku?: string; imageUrls?: string[]; warrantyMonths?: number } }[];
   applianceItem?: { name?: string; brand?: string; modelNumber?: string; quantity?: number; price?: number; slug?: string; applianceCategory?: string };
-  invoiceData?: { totalAmount?: number; lineItems?: { description: string; quantity: number; unitPrice: number; amount: number }[] };
+  invoiceData?: {
+    totalAmount?: number;
+    taxConfigurationComplete?: boolean;
+    lineItems?: {
+      description: string;
+      quantity: number;
+      unitPrice: number;
+      amount: number;
+      grossAmount?: number;
+      taxableAmount?: number;
+      taxPercent?: number;
+      taxAmount?: number;
+      cgstAmount?: number;
+      sgstAmount?: number;
+      igstAmount?: number;
+      supplyType?: "INTRA" | "INTER";
+      hsn?: string;
+      classificationType?: string;
+    }[];
+  };
   courierTracking?: { courierName?: string; trackingNumber?: string };
   canCancel?: boolean;
   invoiceAvailable?: boolean;
@@ -153,8 +172,14 @@ export default function OrderDetailsClient({ id }: { id: string }) {
         const row = <><div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-zinc-50 text-zinc-300">{item.partId?.imageUrls?.[0] ? <Image src={item.partId.imageUrls[0]} alt={item.partId.name || "Spare part"} fill unoptimized sizes="48px" className="object-contain p-1" /> : <PackageCheck className="h-5 w-5" />}</div><div className="min-w-0 flex-1"><p className="text-sm font-medium text-zinc-900">{item.partId?.name || "Spare part"}</p><p className="text-xs text-zinc-500">{item.partId?.sku || ""} · Qty {item.quantity || 1}</p></div></>;
         return href ? <Link key={`${item.partId?.sku || "part"}-${index}`} href={href} className="flex items-center gap-3 py-3 transition hover:bg-zinc-50">{row}</Link> : <div key={`${item.partId?.sku || "part"}-${index}`} className="flex items-center gap-3 py-3">{row}</div>;
       })}</div>
-        {order.invoiceData?.lineItems?.map((line, index) => <div key={`${line.description}-${index}`} className="flex justify-between gap-3 py-1.5 text-xs text-zinc-500"><span>{line.description} × {line.quantity}</span><span>{money(line.amount)}</span></div>)}
-        <div className="mt-2 flex justify-between border-t border-zinc-100 pt-3 text-[15px] font-semibold text-zinc-950"><span>Order total</span><span>{total ? money(total) : "To be confirmed"}</span></div>
+        {order.invoiceData?.lineItems?.map((line, index) => <div key={`${line.description}-${index}`} className="py-1.5 text-xs text-zinc-500">
+          <div className="flex justify-between gap-3"><span>{line.description} × {line.quantity}</span><span>{money(Number(line.grossAmount ?? line.amount) || 0)}</span></div>
+          {line.taxableAmount == null ? <p className="mt-1 text-amber-700">GST details pending verified rate and HSN/SAC configuration.</p> : <p className="mt-1">Taxable {money(line.taxableAmount)}{line.supplyType === "INTER" || Number(line.igstAmount) > 0 ? ` · IGST included ${money(Number(line.igstAmount) || 0)}` : line.supplyType === "INTRA" || Number(line.cgstAmount) > 0 || Number(line.sgstAmount) > 0 ? ` · CGST ${money(Number(line.cgstAmount) || 0)} + SGST ${money(Number(line.sgstAmount) || 0)} included` : Number(line.taxAmount) > 0 ? ` · GST included ${money(Number(line.taxAmount))}; supply type pending` : " · GST included"}</p>}
+          {line.hsn && <p className="mt-1">{line.classificationType || "HSN/SAC"} {line.hsn}</p>}
+        </div>)}
+        {order.invoiceData?.taxConfigurationComplete === false && <p className="mt-1 text-xs text-amber-700">GST details are pending verified catalog settings. Your order total remains the final amount payable.</p>}
+        <p className="mt-2 text-xs text-zinc-500">Price inclusive of GST.</p>
+        <div className="mt-2 flex justify-between border-t border-zinc-100 pt-3 text-[15px] font-semibold text-zinc-950"><span>Final amount payable</span><span>{total ? money(total) : "To be confirmed"}</span></div>
       </section>
 
       {order.contactData && <section className="mt-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5"><h2 className="text-[15px] font-medium text-zinc-900">Delivery details</h2><p className="mt-2 text-sm font-medium text-zinc-800">{order.contactData.name}</p><p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-zinc-600">{order.contactData.address}</p><p className="mt-1 text-sm text-zinc-600">{order.contactData.phone}{order.contactData.email ? ` · ${order.contactData.email}` : ""}</p>{order.contactData.notes && <p className="mt-2 text-xs text-zinc-500">{order.contactData.notes}</p>}</section>}

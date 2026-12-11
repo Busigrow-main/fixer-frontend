@@ -119,9 +119,9 @@ export default function AdminPartHelpPage() {
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24, gap: 12, flexWrap: "wrap" }}>
         <div>
-          <h2 style={{ fontSize: 22, fontWeight: 800 }}>Part Help Requests</h2>
+          <h2 style={{ fontSize: 22, fontWeight: 800 }}>Customer Part Help Requests</h2>
           <p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginTop: 4 }}>
-            Customers who need help identifying or sourcing a spare part.
+            Customers ask us to identify or source a spare part. Review the request and send a quote; accepting it creates a customer shop order.
           </p>
         </div>
         <Link href="/admin/spare-parts" className="admin-btn admin-btn-secondary admin-btn-sm">
