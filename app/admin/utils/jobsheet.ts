@@ -489,22 +489,50 @@ export function openRetailInvoice(booking: any) {
 <head>
 <meta charset="UTF-8">
 <style>
-  body { font-family: 'Inter', system-ui, sans-serif; padding: 40px; color: #1a1a1a; line-height: 1.5; font-size: 13px; }
-  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px; border-bottom: 4px solid #f4f4f5; padding-bottom: 30px; }
-  .logo { font-size: 32px; font-weight: 800; letter-spacing: -1px; }
+  * { box-sizing: border-box; }
+  body { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 12mm; color: #1a1a1a; font-family: Arial, sans-serif; line-height: 1.35; font-size: 10px; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 16px; border-bottom: 2px solid #e4e4e7; padding-bottom: 12px; }
+  .seller-details { margin-top: 5px; color: #52525b; font-size: 9px; line-height: 1.45; }
+  .seller-details strong { color: #1a1a1a; }
+  .logo { font-size: 27px; font-weight: 800; letter-spacing: -1px; }
   .logo span { color: #e0133a; }
-  .invoice-label { text-align: right; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 40px; }
-  .section-title { font-weight: 800; text-transform: uppercase; font-size: 11px; color: #71717a; letter-spacing: 1px; margin-bottom: 12px; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
-  th { text-align: left; background: #f4f4f5; padding: 12px; font-weight: 700; border: 1px solid #e4e4e7; }
-  .totals { margin-left: auto; width: 300px; border-top: 2px solid #1a1a1a; padding-top: 15px; }
-  .total-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px; margin-bottom: 10px; font-size: 14px; }
-  .total-row > span:last-child { text-align: right; white-space: nowrap; }
-  .grand-total { font-size: 20px; font-weight: 800; color: #e0133a; margin-top: 10px; border-top: 1px solid #e4e4e7; padding-top: 10px; }
-  .footer { margin-top: 60px; padding-top: 30px; border-top: 1px solid #e4e4e7; font-size: 11px; color: #71717a; text-align: center; }
+  .invoice-label { max-width: 58%; text-align: right; }
+  .invoice-label h1 { font-size: 21px !important; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 16px; }
+  .grid > div { min-width: 0; }
+  .section-title { margin-bottom: 6px; color: #71717a; font-size: 9px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; }
+  .grid p { margin: 3px 0; }
+  table { width: 100%; margin-bottom: 12px; border-collapse: collapse; }
+  th { padding: 7px 8px; border: 1px solid #e4e4e7; background: #f4f4f5; font-weight: 700; text-align: left; }
+  td { padding: 7px 8px !important; border: 1px solid #e4e4e7 !important; }
+  .totals { width: min(100%, 340px); margin-left: auto; border-top: 2px solid #1a1a1a; padding-top: 8px; }
+  .total-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 16px; margin-bottom: 5px; font-size: 11px; }
+  .total-row > span:first-child { min-width: 0; }
+  .total-row > span:last-child { min-width: 72px; text-align: right; white-space: nowrap; }
+  .grand-total { margin-top: 7px; border-top: 1px solid #e4e4e7; padding-top: 8px; color: #e0133a; font-size: 15px; font-weight: 800; }
+  .service-guarantee { position: relative; overflow: hidden; margin-top: 16px; padding: 12px 14px; border: 1px solid #e4e4e7; border-radius: 8px; background: #fdfdfd; }
+  .guarantee-content { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(150px, 1fr); gap: 20px; align-items: start; }
+  .quality-assurance { position: relative; display: flex; min-height: 150px; flex-direction: column; align-items: flex-end; justify-content: center; text-align: right; }
+  .quality-stamp { position: absolute; top: 50%; right: 0; width: 150px; height: 150px; transform: translateY(-50%); opacity: .05; pointer-events: none; }
+  .quality-assurance > *:not(.quality-stamp) { position: relative; z-index: 1; }
+  .quality-signature { height: 50px; margin: 5px 0; }
+  .footer { margin-top: 14px; padding-top: 8px; border-top: 1px solid #e4e4e7; color: #71717a; font-size: 9px; text-align: center; }
+  .footer p { margin: 3px 0; }
   .badge { display: inline-block; padding: 4px 12px; border-radius: 6px; background: #f4f4f5; font-weight: 700; font-size: 10px; text-transform: uppercase; }
-  @media print { .no-print { display: none; } @page { margin: 0; } body { padding: 20mm; } }
+  @media screen and (max-width: 760px) {
+    body { width: 100%; min-height: 0; padding: 20px; }
+    .header { gap: 12px; }
+    .invoice-label h1 { font-size: 18px !important; }
+    .grid { gap: 16px; }
+  }
+  @media print {
+    @page { size: A4 portrait; margin: 10mm; }
+    body { width: auto; min-height: 0; margin: 0; padding: 0; font-size: 9px; }
+    .no-print { display: none !important; }
+    .header, .grid, .totals, .service-guarantee, .footer { break-inside: avoid; page-break-inside: avoid; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
+    .service-guarantee { padding: 8px 10px; }
+  }
 </style>
 </head>
 <body>
@@ -515,7 +543,11 @@ export function openRetailInvoice(booking: any) {
   <div class="header">
     <div>
       <div class="logo">Fixx<span>er</span></div>
-      <p style="margin-top: 8px; color: #71717a;">Reliable Repairs, Master Technicians.</p>
+      <div class="seller-details">
+        <strong>Authorised Service Centre · Cool Air Refrigeration</strong><br>
+        MLA Colony, Raja Bazar, Patna 800014, Bihar<br>
+        GSTIN: <strong>10AHKPR1007K2ZM</strong> · +91 70047 71388
+      </div>
     </div>
     <div class="invoice-label">
       <h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -1px;">Tax Invoice / Service Bill</h1>
@@ -566,23 +598,17 @@ export function openRetailInvoice(booking: any) {
     <p style="margin: 10px 0 0 0; font-size: 11px; color: #71717a;">Price inclusive of GST. The displayed total is the final amount payable.</p>
   </div>
 
-  <div style="margin-top: 50px; padding: 30px; background: #fdfdfd; border-radius: 20px; border: 1px solid #f1f1f1; position: relative; overflow: hidden;">
-    <div style="position: absolute; top: -10px; right: -10px; opacity: 0.05;">
-      <svg width="150" height="150" viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r="45" fill="none" stroke="#e0133a" stroke-width="2" />
-        <text x="50" y="50" text-anchor="middle" dominant-baseline="middle" font-size="10" fill="#e0133a" font-weight="bold">FIXXER VERIFIED</text>
-      </svg>
-    </div>
-    <div style="display: flex; justify-content: space-between; align-items: flex-end; position: relative; z-index: 1;">
-      <div style="flex: 1.5;">
+  <div class="service-guarantee">
+    <div class="guarantee-content" style="position: relative; z-index: 1;">
+      <div class="guarantee-copy">
         <div class="section-title">Service Guarantee</div>
-        <div style="display: flex; items-center; gap: 10px; margin-top: 5px;">
-           <span style="font-size: 24px; color: #10b981;">✓</span>
+        <div style="display: flex; align-items: center; gap: 8px; margin-top: 5px;">
+           <span style="font-size: 18px; color: #10b981;">✓</span>
            <div>
              <p style="margin: 0; font-weight: 800; font-size: 15px; color: #1a1a1a;">
                ${booking.jobDetails?.warrantyPeriod || '60 Days'} Master Warranty
              </p>
-             <p style="margin: 4px 0 0 0; color: #71717a; font-size: 11px; line-height: 1.4;">
+             <p style="margin: 3px 0 0 0; color: #71717a; font-size: 9px; line-height: 1.35;">
                Covers labour for the same fault for ${booking.jobDetails?.warrantyPeriod || '60 Days'} from job completion.
                ${(booking.invoiceData?.spareParts || [])
                  .map((p: any) => {
@@ -598,9 +624,13 @@ export function openRetailInvoice(booking: any) {
            </div>
         </div>
       </div>
-      <div style="flex: 1; text-align: right;">
+      <div class="quality-assurance">
+        <svg class="quality-stamp" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="45" fill="none" stroke="#e0133a" stroke-width="2" />
+          <text x="50" y="50" text-anchor="middle" dominant-baseline="middle" font-size="10" fill="#e0133a" font-weight="bold">FIXXER VERIFIED</text>
+        </svg>
         <div class="section-title">Quality Assurance</div>
-        <div style="margin: 15px 0 10px 0; display: inline-block;">
+        <div class="quality-signature">
           <svg width="140" height="50" viewBox="0 0 140 50" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M10 35C30 30 50 15 70 20C90 25 110 40 130 30" stroke="#1a1a1a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
             <path d="M15 42C40 38 65 25 90 30" stroke="#e0133a" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="3 3" />
@@ -615,10 +645,7 @@ export function openRetailInvoice(booking: any) {
   </div>
 
   <div class="footer">
-    <p>Cool Air Refrigeration | Authorised service provider for Fixxer</p>
-    <p style="font-weight: 600;">This is a computer generated service bill and does not require a physical signature.</p>
-    <p>MLA Colony, Raja Bazar, Patna 800014, Bihar | GSTIN: 10AHKPR1007K2ZM</p>
-    <p style="font-weight: 600;">This is a computer generated tax invoice and does not require a physical signature.</p>
+    <p>Authorised Service Centre for Fixxer · Computer-generated tax invoice; no physical signature required.</p>
     <p>Contact: +91 70047 71388 | grow@busigrow.in | www.fixxer.in</p>
   </div>
 </body>
