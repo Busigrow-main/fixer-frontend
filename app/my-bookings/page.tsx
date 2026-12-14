@@ -1147,9 +1147,7 @@ function RepairBookingCard({
                             <span>{line.description} · Qty {line.quantity}</span>
                             <span>{formatInr(Number(line.grossAmount ?? line.amount) || 0)}</span>
                           </div>
-                          {line.taxableAmount == null ? (
-                            <p className="mt-1 text-amber-700">GST details pending verified rate and HSN/SAC configuration.</p>
-                          ) : (
+                          {line.taxableAmount != null && (
                             <p className="mt-1">
                               Taxable {formatInr(Number(line.taxableAmount) || 0)}
                               {line.supplyType === "INTER" || Number(line.igstAmount) > 0
@@ -1165,9 +1163,6 @@ function RepairBookingCard({
                         </div>
                       ))}
                     </div>
-                  )}
-                  {booking.invoiceData?.taxConfigurationComplete === false && (
-                    <p className="mt-2 text-xs text-amber-700">GST configuration is pending for some billed lines. The total shown remains the final amount payable.</p>
                   )}
                 </div>
 

@@ -202,7 +202,7 @@ export function openJobSheet(booking: any) {
             <tr><td class="lbl">Expiry Date:</td><td>${booking.jobDetails?.contractExpiryDate || ""}</td></tr>
             <tr><td class="lbl">Visit Category:</td><td>${booking.jobDetails?.visitCategory || ""}</td></tr>
             <tr><td class="lbl">Invoice Number:</td><td>${booking.jobDetails?.invoiceNumber || ""}</td></tr>
-            <tr><td class="lbl">SAC / GST:</td><td>${sacCode ? `SAC ${sacCode} · ` : "Classification pending · "}${gst?.taxPercent == null ? gst?.taxConfigurationComplete === false ? "GST configuration pending" : "GST rates shown per line" : `${gst.taxPercent}% included`}</td></tr>
+            <tr><td class="lbl">SAC / GST:</td><td>${[sacCode ? `SAC ${sacCode}` : null, gst?.taxPercent == null ? null : `${gst.taxPercent}% included`].filter(Boolean).join(" · ") || "GST included"}</td></tr>
             <tr><td class="lbl">UID No:</td><td style="font-size:8px; word-break:break-all;">${fullId}</td></tr>
           </table>
         </td>
@@ -553,7 +553,7 @@ export function openRetailInvoice(booking: any) {
       <h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -1px;">Tax Invoice / Service Bill</h1>
       <p style="margin: 4px 0 0 0; font-weight: 700; font-size: 16px;">#${invoiceNo}</p>
       <p style="margin: 2px 0 0 0; font-weight: 500; color: #71717a;">Date: ${date}</p>
-      <p style="margin: 6px 0 0 0; font-size: 12px; color: #71717a;">Price inclusive of GST · ${sacCode ? `SAC ${sacCode} · ` : "Classification pending · "}${gst?.taxConfigurationComplete === false ? "GST configuration pending" : gst?.taxPercent == null ? "GST breakdown shown per line" : `GST ${gst.taxPercent}%`} · ${gst?.supplyType === "INTER" ? "Inter-state (IGST)" : gst?.supplyType === "INTRA" ? "Intra-state (CGST+SGST)" : "Supply type pending configuration"}</p>
+      <p style="margin: 6px 0 0 0; font-size: 12px; color: #71717a;">${["Price inclusive of GST", sacCode ? `SAC ${sacCode}` : null, gst?.taxPercent == null ? null : `GST ${gst.taxPercent}%`, gst?.supplyType === "INTER" ? "Inter-state (IGST)" : gst?.supplyType === "INTRA" ? "Intra-state (CGST+SGST)" : null].filter(Boolean).join(" · ")}</p>
     </div>
   </div>
 
@@ -564,7 +564,7 @@ export function openRetailInvoice(booking: any) {
       <p style="color: #71717a;">Brand: <strong>${booking.productDetails?.brand || 'N/A'}</strong></p>
       <p style="color: #71717a;">Model: <strong>${booking.productDetails?.modelNumber || 'N/A'}</strong></p>
       <p style="color: #71717a;">Serial: <strong>${booking.productDetails?.serialNumber || 'N/A'}</strong></p>
-      <p style="color: #71717a;">${sacCode ? `SAC: <strong>${sacCode}</strong>` : "Service classification pending configuration"}</p>
+      <p style="color: #71717a;">${sacCode ? `SAC: <strong>${sacCode}</strong>` : ""}</p>
     </div>
     <div>
       <div class="section-title">Billed To</div>
@@ -609,17 +609,8 @@ export function openRetailInvoice(booking: any) {
                ${booking.jobDetails?.warrantyPeriod || '60 Days'} Master Warranty
              </p>
              <p style="margin: 3px 0 0 0; color: #71717a; font-size: 9px; line-height: 1.35;">
-               Covers labour for the same fault for ${booking.jobDetails?.warrantyPeriod || '60 Days'} from job completion.
-               ${(booking.invoiceData?.spareParts || [])
-                 .map((p: any) => {
-                   if (p.warrantyCovered) return `${p.partName}: warranty replacement, no charge`;
-                   if (Number(p.warrantyMonths) > 0) return `${p.partName}: ${Number(p.warrantyMonths)}-month part warranty`;
-                   return '';
-                 })
-                 .filter(Boolean)
-                 .join('. ')}
-               Exclusions apply (misuse, third-party parts, unrelated faults, consumables unless listed).
-               Full policy: ${typeof window !== 'undefined' ? window.location.origin : ''}/warranty — keep this invoice for claims.
+               Labour warranty for the same fault. Spare parts carry the warranty shown on each item.
+               Full policy: ${typeof window !== 'undefined' ? window.location.origin : ''}/warranty
              </p>
            </div>
         </div>
