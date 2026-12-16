@@ -897,7 +897,7 @@ export default function AdminBookingsPage() {
                 const partnerOptions = filterAssignableTechnicians(
                   technicians,
                   currentTechnicianId,
-                ).filter((technician) => !isFixxerStaff(technician));
+                );
 
                 return (
                 <tr key={booking._id}>

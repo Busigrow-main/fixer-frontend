@@ -624,7 +624,7 @@ export default function BookingDetailPage() {
   const partnerTechnicians = filterAssignableTechnicians(
     technicians,
     currentTechnicianId,
-  ).filter((technician) => !isFixxerStaff(technician));
+  );
   const sheetLocked = Boolean(booking.sheetLockedAt);
   const sheetReadOnly = Boolean(booking.isBilled || liveFromTech || sheetLocked);
   const lastSheetUpdate = booking.jobSheetUpdatedAt
