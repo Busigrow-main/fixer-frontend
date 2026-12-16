@@ -63,6 +63,21 @@ describe("admin schedule helpers", () => {
     expect(parseSlotConflict(400, body)).toBeNull();
   });
 
+  it("recognises an off-duty technician as a slot clash", () => {
+    const clash = parseSlotConflict(409, {
+      code: "SLOT_CONFLICT",
+      message: "Technician is marked unavailable (off duty).",
+      conflicts: [],
+      technicianUnavailable: true,
+      outsideWorkingHours: false,
+      nextFreeStart: null,
+      freeTechnicians: [],
+    });
+
+    expect(clash?.technicianUnavailable).toBe(true);
+    expect(clash?.message).toMatch(/off duty/i);
+  });
+
   it("places blocks on the 8–21 board", () => {
     const p = timelinePlacement(istToIso("2026-11-24", "08:00"), istToIso("2026-11-24", "21:00"));
     expect(p.leftPct).toBe(0);

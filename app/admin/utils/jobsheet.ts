@@ -1,6 +1,4 @@
 import {
-  FIXXER_SERVICE_GST_PERCENT,
-  fixxerServiceSac,
   readServiceInvoiceGst,
   serviceGstBillTotalsHtml,
   serviceGstJobSheetRows,
@@ -62,9 +60,7 @@ export function openJobSheet(booking: any) {
   `;
   const invoiceAmount = booking.invoiceData?.totalAmount ? `INR ${booking.invoiceData.totalAmount}` : "____________";
   const gst = readServiceInvoiceGst(booking.invoiceData);
-  const sacCode =
-    gst?.sacCode ||
-    fixxerServiceSac(booking.serviceId?.slug || booking.serviceId?.name || serviceName);
+  const sacCode = gst?.sacCode;
   const gstFootRows = serviceGstJobSheetRows(booking.invoiceData);
 
   const html = `<!DOCTYPE html>
@@ -206,7 +202,7 @@ export function openJobSheet(booking: any) {
             <tr><td class="lbl">Expiry Date:</td><td>${booking.jobDetails?.contractExpiryDate || ""}</td></tr>
             <tr><td class="lbl">Visit Category:</td><td>${booking.jobDetails?.visitCategory || ""}</td></tr>
             <tr><td class="lbl">Invoice Number:</td><td>${booking.jobDetails?.invoiceNumber || ""}</td></tr>
-            <tr><td class="lbl">SAC / GST:</td><td>${sacCode} · ${gst?.taxPercent || FIXXER_SERVICE_GST_PERCENT}% added on top</td></tr>
+            <tr><td class="lbl">SAC / GST:</td><td>${[sacCode ? `SAC ${sacCode}` : null, gst?.taxPercent == null ? null : `${gst.taxPercent}% included`].filter(Boolean).join(" · ") || "GST included"}</td></tr>
             <tr><td class="lbl">UID No:</td><td style="font-size:8px; word-break:break-all;">${fullId}</td></tr>
           </table>
         </td>
@@ -295,12 +291,12 @@ export function openJobSheet(booking: any) {
         </tr>
         ${gstFootRows}
         <tr>
-          <td colspan="5" style="border-left:none; text-align:right; font-weight:bold; font-size:10px;">Total (GST added) :</td>
+          <td colspan="5" style="border-left:none; text-align:right; font-weight:bold; font-size:10px;">Total payable (GST included):</td>
           <td style="text-align:right;">${booking.invoiceData?.totalAmount || 0}</td>
         </tr>
         <tr>
           <td colspan="6" style="border-left:none; text-align:right; font-size:8px; color:#555;" class="lbl">
-            Service amounts are pre-GST. GST is added on top of the taxable value.
+            Price inclusive of GST. The displayed total is the final amount payable.
           </td>
         </tr>
       </tfoot>
@@ -374,11 +370,13 @@ export function openJobSheet(booking: any) {
           ${
             gst && gst.taxAmount > 0
               ? `<div style="margin-top:8px; font-size:8.5px; color:#444;">
-            SAC ${sacCode} · Taxable ₹${gst.taxableValue.toLocaleString("en-IN")} ·
+            ${sacCode ? `SAC ${sacCode} · ` : ""}Taxable ₹${gst.taxableValue.toLocaleString("en-IN")} ·
             ${
-              gst.igstAmount > 0
-                ? `IGST ${gst.taxPercent}% ₹${gst.igstAmount.toLocaleString("en-IN")}`
-                : `CGST ₹${gst.cgstAmount.toLocaleString("en-IN")} + SGST ₹${gst.sgstAmount.toLocaleString("en-IN")}`
+              gst.supplyType === "INTER"
+                ? `IGST${gst.taxPercent == null ? "" : ` ${gst.taxPercent}%`} ₹${gst.igstAmount.toLocaleString("en-IN")}`
+                : gst.supplyType === "INTRA"
+                  ? `CGST ₹${gst.cgstAmount.toLocaleString("en-IN")} + SGST ₹${gst.sgstAmount.toLocaleString("en-IN")}`
+                  : `GST included ₹${gst.taxAmount.toLocaleString("en-IN")} · supply type pending`
             }
           </div>`
               : ""
@@ -421,7 +419,12 @@ export function openPartBill(order: any) {
 }
 
 export function openRetailInvoice(booking: any) {
-  const invoiceNo = booking._id?.slice(-8).toUpperCase() || "N/A";
+  // Invoice numbers are allocated server-side (sequential FX/YY-YY/000123);
+  // the frontend only displays the persisted snapshot value.
+  const invoiceNo =
+    booking.invoiceData?.invoiceNumber?.trim() ||
+    booking.jobDetails?.invoiceNumber?.trim() ||
+    "—";
   const date = booking.invoiceData?.generatedAt 
     ? new Date(booking.invoiceData.generatedAt).toLocaleDateString("en-IN") 
     : new Date().toLocaleDateString("en-IN");
@@ -438,21 +441,75 @@ export function openRetailInvoice(booking: any) {
   const visits = booking.visits || [];
   const allParts = visits.flatMap((v: any) => v.partsUsed || []);
   const gst = readServiceInvoiceGst(booking.invoiceData);
-  const sacCode =
-    gst?.sacCode ||
-    fixxerServiceSac(booking.serviceId?.slug || booking.serviceId?.name);
+  const sacCode = gst?.sacCode;
   const gstRows = serviceGstBillTotalsHtml(booking.invoiceData);
+  const priceMode =
+    booking.invoiceData?.priceMode === "EXCLUSIVE" ? "EXCLUSIVE" : "INCLUSIVE";
+  const hasLineItems = Boolean(booking.invoiceData?.lineItems?.length);
+  const unitHeading = "Unit Incl.";
+  const totalHeading = "Total Incl.";
+  const inr = (value: any) =>
+    Number(value || 0).toLocaleString("en-IN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  const placeOfSupply = booking.invoiceData?.placeOfSupply || "";
+  const recipientGstin =
+    booking.invoiceData?.recipientGstin || booking.userId?.gstin || booking.addressData?.gstin || "";
+  const reverseCharge = booking.invoiceData?.reverseCharge ?? booking.reverseCharge;
+  const warrantyUrl = (() => {
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    return origin && !/localhost|127\.0\.0\.1/.test(origin)
+      ? `${origin}/warranty`
+      : "https://www.fixxer.in/warranty";
+  })();
+  const warrantyParts: string[] = (() => {
+    const fromParts = (booking.invoiceData?.spareParts || [])
+      .map((p: any) =>
+        p.warrantyCovered
+          ? `${p.partName} — warranty replacement`
+          : Number(p.warrantyMonths) > 0
+            ? `${p.partName} — ${Number(p.warrantyMonths)}-month warranty`
+            : "",
+      )
+      .filter(Boolean);
+    if (fromParts.length) return fromParts;
+    return (booking.invoiceData?.lineItems || [])
+      .filter((l: any) => l.warrantyCovered)
+      .map((l: any) => `${l.description} — warranty replacement`);
+  })();
+  const lineTaxableCell = (line: any) =>
+    line.taxableAmount == null
+      ? '<span class="pending">Pending</span>'
+      : `₹${inr(line.taxableAmount)}`;
+  const lineGstCell = (line: any) => {
+    if (line.taxableAmount == null) return '<span class="pending">Pending</span>';
+    const rate = line.taxPercent == null ? "" : `${line.taxPercent}% · `;
+    if (Number(line.taxAmount) > 0) return `${rate}₹${inr(line.taxAmount)}`;
+    return rate ? `${rate}₹0.00` : "—";
+  };
+  const snapshotItemsHtml = (booking.invoiceData?.lineItems || []).map((line: any) => `
+    <tr>
+      <td><strong>${line.description || 'Repair charge'}</strong>${line.warrantyCovered ? ' <span style="font-size:10px;color:#16a34a;font-weight:700;">WARRANTY REPLACEMENT</span>' : ''}${line.classificationCode ? `<br><span style="font-size:11px;color:#646C78;">${line.classificationType || 'HSN/SAC'} ${line.classificationCode}${line.taxPercent != null ? ` · ${line.taxPercent}% GST incl.` : ''}</span>` : ''}</td>
+      <td class="qtc">${line.quantity ?? 1}</td>
+      <td class="num">₹${inr(line.unitPrice ?? 0)}</td>
+      <td class="num">${lineTaxableCell(line)}</td>
+      <td class="num">${lineGstCell(line)}</td>
+      <td class="num total-col">₹${inr(line.grossAmount ?? line.amount ?? 0)}</td>
+    </tr>`).join('');
 
   const itemsHtml = [
     // Service Fee
     `<tr>
-      <td style="padding:12px; border:1px solid #eee;">
+      <td>
         <strong>${booking.serviceId?.name || 'Service'} Fee</strong><br>
-        <span style="font-size:11px; color:#666;">${booking.serviceType || 'Repair'} Service for ${brand} ${modelNo}</span>
+        <span style="font-size:11px; color:#646C78;">${booking.serviceType || 'Repair'} Service for ${brand} ${modelNo}</span>
       </td>
-      <td style="padding:12px; border:1px solid #eee; text-align:right;">1</td>
-      <td style="padding:12px; border:1px solid #eee; text-align:right;">₹${booking.invoiceData?.serviceTotal || 0}</td>
-      <td style="padding:12px; border:1px solid #eee; text-align:right;">₹${booking.invoiceData?.serviceTotal || 0}</td>
+      <td class="qtc">1</td>
+      <td class="num">₹${inr(booking.invoiceData?.serviceTotal || 0)}</td>
+      <td class="num">—</td>
+      <td class="num">—</td>
+      <td class="num total-col">₹${inr(booking.invoiceData?.serviceTotal || 0)}</td>
     </tr>`,
     ...(booking.invoiceData?.spareParts || []).map((p: any) => {
       const qty = Number(p.quantity) || 1;
@@ -460,23 +517,27 @@ export function openRetailInvoice(booking: any) {
       const line = rate * qty;
       return `
     <tr>
-      <td style="padding:12px; border:1px solid #eee;">
-        <strong>${p.partName}</strong>${p.warrantyCovered ? ' <span style="font-size:10px; color:#16a34a; font-weight:700;">WARRANTY REPLACEMENT</span>' : ''}${Number(p.warrantyMonths) > 0 ? ` <span style="font-size:10px; color:#C8102E; font-weight:700;">${Number(p.warrantyMonths)}-MONTH WARRANTY</span>` : ''}<br>
-        <span style="font-size:11px; color:#666;">${p.isThirdParty ? 'Third Party' : 'Inventory'} Component${p.serialNumber ? ` | S/N ${p.serialNumber}` : ''}</span>
+      <td>
+        <strong>${p.partName}</strong><br>
+        <span style="font-size:11px; color:#646C78;">${p.isThirdParty ? 'Third Party' : 'Inventory'} Component${p.hsnCode ? ` · HSN ${p.hsnCode}` : ''}${p.warrantyCovered ? ' · Warranty replacement' : Number(p.warrantyMonths) > 0 ? ` · ${Number(p.warrantyMonths)}-month warranty` : ''}${p.serialNumber ? ` | S/N ${p.serialNumber}` : ''}</span>
       </td>
-      <td style="padding:12px; border:1px solid #eee; text-align:right;">${qty}</td>
-      <td style="padding:12px; border:1px solid #eee; text-align:right;">₹${rate}</td>
-      <td style="padding:12px; border:1px solid #eee; text-align:right;">₹${line}</td>
+      <td class="qtc">${qty}</td>
+      <td class="num">₹${inr(rate)}</td>
+      <td class="num">—</td>
+      <td class="num">—</td>
+      <td class="num total-col">₹${inr(line)}</td>
     </tr>`;
     }),
     ...(booking.invoiceData?.additionalCharges || []).map((c: any) => `
     <tr>
-      <td style="padding:12px; border:1px solid #eee;">
+      <td>
         <strong>${c.label}</strong>
       </td>
-      <td style="padding:12px; border:1px solid #eee; text-align:right;">1</td>
-      <td style="padding:12px; border:1px solid #eee; text-align:right;">₹${c.amount}</td>
-      <td style="padding:12px; border:1px solid #eee; text-align:right;">₹${c.amount}</td>
+      <td class="qtc">1</td>
+      <td class="num">₹${inr(c.amount)}</td>
+      <td class="num">—</td>
+      <td class="num">—</td>
+      <td class="num total-col">₹${inr(c.amount)}</td>
     </tr>
     `)
   ].filter(Boolean).join("");
@@ -485,118 +546,161 @@ export function openRetailInvoice(booking: any) {
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<title>Tax Invoice ${invoiceNo}</title>
 <style>
-  body { font-family: 'Inter', system-ui, sans-serif; padding: 40px; color: #1a1a1a; line-height: 1.5; font-size: 13px; }
-  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px; border-bottom: 4px solid #f4f4f5; padding-bottom: 30px; }
-  .logo { font-size: 32px; font-weight: 800; letter-spacing: -1px; }
-  .logo span { color: #e0133a; }
-  .invoice-label { text-align: right; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-bottom: 40px; }
-  .section-title { font-weight: 800; text-transform: uppercase; font-size: 11px; color: #71717a; letter-spacing: 1px; margin-bottom: 12px; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
-  th { text-align: left; background: #f4f4f5; padding: 12px; font-weight: 700; border: 1px solid #e4e4e7; }
-  .totals { margin-left: auto; width: 300px; border-top: 2px solid #1a1a1a; padding-top: 15px; }
-  .total-row { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; }
-  .grand-total { font-size: 20px; font-weight: 800; color: #e0133a; margin-top: 10px; border-top: 1px solid #e4e4e7; padding-top: 10px; }
-  .footer { margin-top: 60px; padding-top: 30px; border-top: 1px solid #e4e4e7; font-size: 11px; color: #71717a; text-align: center; }
+  * { box-sizing: border-box; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  body { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 12mm; color: #17191C; font-family: Arial, Helvetica, sans-serif; line-height: 1.45; font-size: 11px; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 12px; border-top: 4px solid #E5093E; border-bottom: 1px solid #DFE1E5; padding: 12px 0 10px; }
+  .seller-details { margin-top: 5px; color: #646C78; font-size: 10px; line-height: 1.5; }
+  .seller-details strong { color: #17191C; }
+  .logo { font-size: 27px; font-weight: 800; letter-spacing: -1px; color: #17191C; }
+  .logo span { color: #E5093E; }
+  .invoice-label { max-width: 58%; text-align: right; }
+  .invoice-label h1 { font-size: 21px !important; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 12px; }
+  .grid > div { min-width: 0; }
+  .detail-box { padding: 0; background: transparent; }
+  .section-title { margin-bottom: 6px; color: #646C78; font-size: 10px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; }
+  .grid p { margin: 3px 0; }
+  table { width: 100%; margin-bottom: 12px; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+  thead { display: table-header-group; }
+  th { padding: 7px 8px; border-bottom: 1px solid #DFE1E5; background: #F0F1F3; color: #17191C; font-weight: 700; font-size: 10px; letter-spacing: .5px; text-transform: uppercase; text-align: left; }
+  th:first-child { border-top-left-radius: 6px; }
+  th:last-child { border-top-right-radius: 6px; }
+  th.total-head { background: #F0F1F3; }
+  tbody tr:last-child td:first-child { border-bottom-left-radius: 6px; }
+  tbody tr:last-child td:last-child { border-bottom-right-radius: 6px; }
+  td { padding: 7px 8px !important; border: none !important; border-bottom: 1px solid #ECEEF0 !important; vertical-align: top; word-break: break-word; color: #17191C; }
+  .num { text-align: right; white-space: nowrap; }
+  .qtc { text-align: center; }
+  td.num { white-space: nowrap; }
+  .total-col { font-weight: 700; }
+  .pending { color: #b45309; font-weight: 700; }
+  .bottom-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr); gap: 16px; align-items: start; margin-top: 4px; }
+  .totals { width: 100%; border-top: 2px solid #1a1a1a; padding-top: 8px; }
+  .total-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 16px; margin-bottom: 5px; font-size: 11px; }
+  .total-row > span:first-child { min-width: 0; }
+  .total-row > span:last-child { min-width: 72px; text-align: right; white-space: nowrap; }
+  .grand-total { margin-top: 8px; padding: 8px 12px !important; border-radius: 6px; background: #FCE9EE; color: #E5093E; font-size: 13px; font-weight: 800; }
+  .grand-total > span:first-child { text-transform: uppercase; letter-spacing: .5px; }
+  .grand-total > span:last-child { color: #E5093E; font-weight: 900; font-size: 16px; }
+  .gst-warning { margin-top: 6px; color: #b45309; font-size: 10px; font-weight: 600; }
+  .service-guarantee { position: relative; overflow: hidden; margin-top: 0; padding: 10px 0 0; border-top: 1px solid #DFE1E5; background: transparent; }
+  .guarantee-content { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(150px, 1fr); gap: 20px; align-items: start; }
+  .quality-assurance { position: relative; display: flex; min-height: 150px; flex-direction: column; align-items: flex-end; justify-content: center; text-align: right; }
+  .quality-stamp { position: absolute; top: 50%; right: 0; width: 150px; height: 150px; transform: translateY(-50%); opacity: .05; pointer-events: none; }
+  .quality-assurance > *:not(.quality-stamp) { position: relative; z-index: 1; }
+  .quality-signature { height: 50px; margin: 5px 0; }
+  .footer { margin-top: 8px; padding-top: 8px; border-top: 1px solid #DFE1E5; color: #646C78; font-size: 9px; text-align: center; }
+  .footer p { margin: 3px 0; }
   .badge { display: inline-block; padding: 4px 12px; border-radius: 6px; background: #f4f4f5; font-weight: 700; font-size: 10px; text-transform: uppercase; }
-  @media print { .no-print { display: none; } @page { margin: 0; } body { padding: 20mm; } }
+  @media screen and (max-width: 760px) {
+    body { width: 100%; min-height: 0; padding: 20px; }
+    .header { gap: 12px; }
+    .invoice-label h1 { font-size: 18px !important; }
+    .grid { gap: 16px; }
+    .bottom-grid { grid-template-columns: 1fr; }
+  }
+  @media print {
+    @page { size: A4 portrait; margin: 10mm; }
+    body { width: auto; min-height: 0; margin: 0; padding: 0; font-size: 10px; }
+    .no-print { display: none !important; }
+    thead { display: table-header-group; }
+    .header, .grid, .bottom-grid, .totals, .service-guarantee, .footer { break-inside: avoid; page-break-inside: avoid; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
+    .service-guarantee { padding: 8px 10px; }
+  }
 </style>
 </head>
 <body>
   <div class="no-print" style="position: fixed; top: 20px; right: 20px; z-index: 100;">
-    <button onclick="window.print()" style="padding: 12px 24px; background: #1a1a1a; color: #fff; border: none; border-radius: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);">Print / Save PDF</button>
+    <button onclick="window.print()" style="padding: 10px 20px; background: #17191C; color: #fff; border: none; border-radius: 8px; font-weight: 700; cursor: pointer;">Print / Save PDF</button>
   </div>
 
   <div class="header">
     <div>
       <div class="logo">Fixx<span>er</span></div>
-      <p style="margin-top: 8px; color: #71717a;">Reliable Repairs, Master Technicians.</p>
+      <div class="seller-details">
+        <strong>Authorised Service Centre · Cool Air Refrigeration</strong><br>
+        MLA Colony, Raja Bazar, Patna 800014, Bihar<br>
+        GSTIN: <strong>10AHKPR1007K2ZM</strong> · +91 70047 71388
+      </div>
     </div>
     <div class="invoice-label">
-      <h1 style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -1px;">Tax Invoice / Service Bill</h1>
-      <p style="margin: 4px 0 0 0; font-weight: 700; font-size: 16px;">#${invoiceNo}</p>
-      <p style="margin: 2px 0 0 0; font-weight: 500; color: #71717a;">Date: ${date}</p>
-      <p style="margin: 6px 0 0 0; font-size: 12px; color: #71717a;">SAC ${sacCode} · GST ${gst?.taxPercent || FIXXER_SERVICE_GST_PERCENT}% added on top · ${gst?.supplyType === "INTER" ? "Inter-state (IGST)" : "Intra-state (CGST+SGST)"}</p>
+      <h1 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: .5px;">TAX INVOICE</h1>
+      <p style="margin: 4px 0 0 0; font-weight: 700; font-size: 15px;">#${invoiceNo}</p>
+      <p style="margin: 2px 0 0 0; font-weight: 500; color: #646C78;">Date: ${date}</p>
+      ${reverseCharge === true || reverseCharge === false ? `<p style="margin: 2px 0 0 0; font-size: 11px; color: #646C78;">Reverse Charge: <strong>${reverseCharge ? "Yes" : "No"}</strong></p>` : ""}
     </div>
   </div>
 
   <div class="grid">
-    <div>
-      <div class="section-title">Service Details</div>
-      <p style="font-weight: 700; font-size: 15px; margin-bottom: 4px;">${booking.serviceId?.name} - ${booking.serviceType || 'Repair'}</p>
-      <p style="color: #71717a;">Brand: <strong>${booking.productDetails?.brand || 'N/A'}</strong></p>
-      <p style="color: #71717a;">Model: <strong>${booking.productDetails?.modelNumber || 'N/A'}</strong></p>
-      <p style="color: #71717a;">Serial: <strong>${booking.productDetails?.serialNumber || 'N/A'}</strong></p>
-      <p style="color: #71717a;">SAC: <strong>${sacCode}</strong></p>
-    </div>
-    <div>
-      <div class="section-title">Billed To</div>
+    <div class="detail-box">
+      <div class="section-title">Bill To</div>
       <p style="font-weight: 700; font-size: 15px; margin-bottom: 4px;">${customerName}</p>
-      <p style="color: #71717a; max-width: 250px;">${address}</p>
+      <p style="color: #52525b; max-width: 250px;">${address}</p>
       <p style="margin-top: 8px; font-weight: 600;">Phone: ${phone}</p>
+      ${recipientGstin ? `<p style="color: #52525b;">GSTIN: <strong>${recipientGstin}</strong></p>` : ""}
+    </div>
+    <div class="detail-box">
+      <div class="section-title">Service &amp; Tax Details</div>
+      <p style="font-weight: 700; font-size: 15px; margin-bottom: 4px;">${booking.serviceId?.name}${brand && brand !== "—" ? ` · ${brand}` : ""} - ${booking.serviceType || 'Repair'}</p>
+      ${brand && brand !== "—" ? `<p style="color: #52525b;">Brand: <strong>${brand}</strong></p>` : ""}
+      ${modelNo && modelNo !== "—" ? `<p style="color: #52525b;">Model: <strong>${modelNo}</strong></p>` : ""}
+      ${serialNo && serialNo !== "—" ? `<p style="color: #52525b;">Serial: <strong>${serialNo}</strong></p>` : ""}
+      ${booking.technicianId?.name || booking.technicianName ? `<p style="color: #52525b;">Technician: <strong>${booking.technicianId?.name || booking.technicianName}</strong></p>` : ""}
+      ${sacCode ? `<p style="color: #52525b;">SAC: <strong>${sacCode}</strong></p>` : ""}
+      ${gst?.supplyType ? `<p style="color: #52525b;">Supply Type: <strong>${gst.supplyType === "INTER" ? "Inter-state (IGST)" : "Intra-state (CGST/SGST)"}</strong></p>` : ""}
+      ${placeOfSupply ? `<p style="color: #52525b;">Place of Supply: <strong>${placeOfSupply}</strong></p>` : ""}
     </div>
   </div>
 
   <div class="section-title">Bill Items</div>
   <table>
+    <colgroup>
+      <col style="width:32%"><col style="width:7%"><col style="width:14%">
+      <col style="width:15%"><col style="width:13%"><col style="width:19%">
+    </colgroup>
     <thead>
       <tr>
-        <th>Description of Service / Part</th>
-        <th style="text-align:right;">Qty</th>
-        <th style="text-align:right;">Rate</th>
-        <th style="text-align:right;">Amount (INR)</th>
+        <th>Item / HSN-SAC</th>
+        <th class="qtc">Qty</th>
+        <th style="text-align:right;">${unitHeading}</th>
+        <th style="text-align:right;">Taxable</th>
+        <th style="text-align:right;">GST</th>
+        <th class="total-head" style="text-align:right;">${totalHeading}</th>
       </tr>
     </thead>
     <tbody>
-      ${itemsHtml}
+        ${hasLineItems ? snapshotItemsHtml : itemsHtml}
     </tbody>
   </table>
 
-  <div class="totals">
-    ${gstRows}
-    <div class="total-row grand-total">
-      <span>Grand Total (GST added)</span>
-      <span>₹${booking.invoiceData?.totalAmount || 0}</span>
-    </div>
-    <p style="margin: 10px 0 0 0; font-size: 11px; color: #71717a;">Service amounts are pre-GST. GST is added on top of the taxable value.</p>
-  </div>
-
-  <div style="margin-top: 50px; padding: 30px; background: #fdfdfd; border-radius: 20px; border: 1px solid #f1f1f1; position: relative; overflow: hidden;">
-    <div style="position: absolute; top: -10px; right: -10px; opacity: 0.05;">
-      <svg width="150" height="150" viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r="45" fill="none" stroke="#e0133a" stroke-width="2" />
-        <text x="50" y="50" text-anchor="middle" dominant-baseline="middle" font-size="10" fill="#e0133a" font-weight="bold">FIXXER VERIFIED</text>
-      </svg>
-    </div>
-    <div style="display: flex; justify-content: space-between; align-items: flex-end; position: relative; z-index: 1;">
-      <div style="flex: 1.5;">
+  <div class="bottom-grid">
+  <div class="service-guarantee">
+    <div class="guarantee-content" style="position: relative; z-index: 1;">
+      <div class="guarantee-copy">
         <div class="section-title">Service Guarantee</div>
-        <div style="display: flex; items-center; gap: 10px; margin-top: 5px;">
-           <span style="font-size: 24px; color: #10b981;">✓</span>
+        <div style="display: flex; align-items: center; gap: 8px; margin-top: 5px;">
+           <span style="font-size: 18px; color: #10b981;">✓</span>
            <div>
-             <p style="margin: 0; font-weight: 800; font-size: 15px; color: #1a1a1a;">
-               ${booking.jobDetails?.warrantyPeriod || '60 Days'} Master Warranty
+             <p style="margin: 0; font-weight: 800; font-size: 13px; color: #15803d;">
+               ${booking.jobDetails?.warrantyPeriod ? `${booking.jobDetails.warrantyPeriod} Master Warranty` : 'Service Warranty'}
              </p>
-             <p style="margin: 4px 0 0 0; color: #71717a; font-size: 11px; line-height: 1.4;">
-               Covers labour for the same fault for ${booking.jobDetails?.warrantyPeriod || '60 Days'} from job completion.
-               ${(booking.invoiceData?.spareParts || [])
-                 .map((p: any) => {
-                   if (p.warrantyCovered) return `${p.partName}: warranty replacement, no charge`;
-                   if (Number(p.warrantyMonths) > 0) return `${p.partName}: ${Number(p.warrantyMonths)}-month part warranty`;
-                   return '';
-                 })
-                 .filter(Boolean)
-                 .join('. ')}
-               Exclusions apply (misuse, third-party parts, unrelated faults, consumables unless listed).
-               Full policy: ${typeof window !== 'undefined' ? window.location.origin : ''}/warranty — keep this invoice for claims.
+             <p style="margin: 3px 0 0 0; color: #646C78; font-size: 10px; line-height: 1.45;">
+               Labour warranty for the same fault.${warrantyParts.length ? `<br>Parts: ${warrantyParts.join(" · ")}` : " Spare parts carry the warranty shown on each item."}
+               <br>Full policy: ${warrantyUrl}
              </p>
            </div>
         </div>
       </div>
-      <div style="flex: 1; text-align: right;">
+      <div class="quality-assurance">
+        <svg class="quality-stamp" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="45" fill="none" stroke="#e0133a" stroke-width="2" />
+          <text x="50" y="50" text-anchor="middle" dominant-baseline="middle" font-size="10" fill="#e0133a" font-weight="bold">FIXXER VERIFIED</text>
+        </svg>
         <div class="section-title">Quality Assurance</div>
-        <div style="margin: 15px 0 10px 0; display: inline-block;">
+        <div class="quality-signature">
           <svg width="140" height="50" viewBox="0 0 140 50" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M10 35C30 30 50 15 70 20C90 25 110 40 130 30" stroke="#1a1a1a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
             <path d="M15 42C40 38 65 25 90 30" stroke="#e0133a" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="3 3" />
@@ -609,13 +713,20 @@ export function openRetailInvoice(booking: any) {
       </div>
     </div>
   </div>
+  <div class="totals">
+    ${gstRows}
+    <div class="total-row grand-total">
+      <span>Final Payable</span>
+      <span>₹${inr(booking.invoiceData?.totalAmount || 0)}</span>
+    </div>
+  </div>
+  </div>
+
+  <p style="margin: 10px 0 0 0; font-size: 10px; color: #646C78;">${priceMode === "EXCLUSIVE" ? "GST added on top of prices." : "All prices include GST."}</p>
 
   <div class="footer">
-    <p>Cool Air Refrigeration | Authorised service provider for Fixxer</p>
-    <p style="font-weight: 600;">This is a computer generated service bill and does not require a physical signature.</p>
-    <p>MLA Colony, Raja Bazar, Patna 800014, Bihar | GSTIN: 10AHKPR1007K2ZM</p>
-    <p style="font-weight: 600;">This is a computer generated tax invoice and does not require a physical signature.</p>
-    <p>Contact: +91 70047 71388 | grow@busigrow.in | www.fixxer.in</p>
+    <p>Authorised Service Centre for Fixxer · Computer-generated tax invoice; no physical signature required.</p>
+    <p>Contact: +91 70047 71388 | grow@busigrow.in | <a href="https://www.fixxer.in" style="color:#e0133a;">www.fixxer.in</a></p>
   </div>
 </body>
 </html>`;
@@ -625,6 +736,7 @@ export function openRetailInvoice(booking: any) {
   if (printWindow) {
     printWindow.document.write(html);
     printWindow.document.close();
+    printWindow.document.title = `Tax Invoice ${invoiceNo}`;
     return;
   }
 

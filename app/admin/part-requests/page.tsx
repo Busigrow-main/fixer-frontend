@@ -119,7 +119,7 @@ export default function AdminPartRequestsPage() {
 
   return <div style={{ display: "flex", flexDirection: "column", gap: 18, padding: "0 8px" }}>
     <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
-      <div><h2 style={{ fontSize: 24, fontWeight: 800, letterSpacing: -0.5 }}>Technician Part Requests</h2><p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginTop: 5 }}>Review inventory requests. Approval reserves stock from shop sales until the technician issues it or an unused return restores it.</p></div>
+      <div><h2 style={{ fontSize: 24, fontWeight: 800, letterSpacing: -0.5 }}>Technician Stock Requests</h2><p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginTop: 5 }}>Service technicians request parts for active bookings. Approving reserves shop inventory until it is issued, used, or returned.</p></div>
       <Link className="admin-btn admin-btn-secondary admin-btn-sm" href="/admin/spare-parts">Spare parts inventory</Link>
     </header>
 

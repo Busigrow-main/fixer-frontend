@@ -218,8 +218,8 @@ export default function ACProductOverview({
           </div>
 
           <p className="mt-1.5 text-[11px] text-zinc-400">
-            Final price and availability will be
-            confirmed by Fixxer after your enquiry.
+            Price inclusive of GST. Availability, delivery and
+            installation details will be confirmed by Fixxer after your enquiry.
           </p>
         </div>
       )}
