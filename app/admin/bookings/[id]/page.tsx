@@ -1785,13 +1785,15 @@ export default function BookingDetailPage() {
 
               {(() => {
                 const gst = readServiceInvoiceGst(booking.invoiceData);
+                const taxTreatment =
+                  booking.invoiceData?.priceMode === "EXCLUSIVE" ? "added" : "included";
                 const taxable =
                   Number(serviceFee || 0) +
                   additionalCharges.reduce((sum, c) => sum + (Number(c.amount) || 0), 0) +
                   Number(booking.invoiceData?.partsTotal || 0);
                 const grand = booking.invoiceData?.totalAmount != null
                   ? Number(booking.invoiceData.totalAmount)
-                  : taxable + Number(gst?.taxAmount || 0);
+                  : taxable + (gst?.priceMode === "EXCLUSIVE" ? Number(gst.taxAmount || 0) : 0);
                 return (
                   <>
                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginTop: 8 }}>
@@ -1808,23 +1810,23 @@ export default function BookingDetailPage() {
                         )}
                         {gst.supplyType === "INTER" ? (
                           <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span style={{ color: "var(--admin-text-dim)" }}>IGST{gst.taxPercent == null ? "" : ` ${gst.taxPercent}%`} (included)</span>
+                            <span style={{ color: "var(--admin-text-dim)" }}>IGST{gst.taxPercent == null ? "" : ` ${gst.taxPercent}%`} ({taxTreatment})</span>
                             <span style={{ fontWeight: 600 }}>{formatInr(gst.igstAmount)}</span>
                           </div>
                         ) : gst.supplyType === "INTRA" ? (
                           <>
                             <div style={{ display: "flex", justifyContent: "space-between" }}>
-                              <span style={{ color: "var(--admin-text-dim)" }}>CGST{gst.taxPercent == null ? "" : ` ${gst.taxPercent / 2}%`} (included)</span>
+                              <span style={{ color: "var(--admin-text-dim)" }}>CGST{gst.taxPercent == null ? "" : ` ${gst.taxPercent / 2}%`} ({taxTreatment})</span>
                               <span style={{ fontWeight: 600 }}>{formatInr(gst.cgstAmount)}</span>
                             </div>
                             <div style={{ display: "flex", justifyContent: "space-between" }}>
-                              <span style={{ color: "var(--admin-text-dim)" }}>SGST{gst.taxPercent == null ? "" : ` ${gst.taxPercent / 2}%`} (included)</span>
+                              <span style={{ color: "var(--admin-text-dim)" }}>SGST{gst.taxPercent == null ? "" : ` ${gst.taxPercent / 2}%`} ({taxTreatment})</span>
                               <span style={{ fontWeight: 600 }}>{formatInr(gst.sgstAmount)}</span>
                             </div>
                           </>
                         ) : (
                           <div style={{ display: "flex", justifyContent: "space-between", color: "#a16207" }}>
-                            <span>GST included · supply type pending</span>
+                            <span>GST {taxTreatment} · supply type pending</span>
                             <span style={{ fontWeight: 600 }}>{formatInr(gst.taxAmount)}</span>
                           </div>
                         )}
@@ -1835,7 +1837,9 @@ export default function BookingDetailPage() {
                       <span style={{ color: "var(--admin-primary)" }}>{formatInr(grand)}</span>
                     </div>
                     <div style={{ fontSize: 11, color: "var(--admin-text-dim)" }}>
-                      Price inclusive of GST. The customer total is the final payable amount.
+                      {booking.invoiceData?.priceMode === "EXCLUSIVE"
+                        ? "GST is added to the taxable value. The customer total is the final payable amount, including GST."
+                        : "Prices include GST. The customer total is the final payable amount."}
                     </div>
                     {booking.invoiceData?.taxConfigurationComplete === false && (
                       <div style={{ fontSize: 11, color: "#a16207" }}>
@@ -1856,11 +1860,11 @@ export default function BookingDetailPage() {
                               <div style={{ color: "var(--admin-text-dim)" }}>
                                 Taxable {formatInr(Number(line.taxableAmount) || 0)}
                                 {line.supplyType === "INTER" || Number(line.igstAmount) > 0
-                                  ? ` · IGST ${formatInr(Number(line.igstAmount))} included`
+                                  ? ` · IGST ${formatInr(Number(line.igstAmount))} ${taxTreatment}`
                                   : (line.supplyType === "INTRA" || booking.invoiceData?.supplyType === "INTRA") && Number(line.taxAmount) > 0
-                                    ? ` · CGST ${formatInr(Number(line.cgstAmount))} + SGST ${formatInr(Number(line.sgstAmount))} included`
+                                    ? ` · CGST ${formatInr(Number(line.cgstAmount))} + SGST ${formatInr(Number(line.sgstAmount))} ${taxTreatment}`
                                     : Number(line.taxAmount) > 0
-                                      ? ` · GST included ${formatInr(Number(line.taxAmount))}; supply type pending`
+                                      ? ` · GST ${taxTreatment} ${formatInr(Number(line.taxAmount))}; supply type pending`
                                     : " · GST 0.00"}
                               </div>
                             )}

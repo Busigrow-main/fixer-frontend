@@ -18,6 +18,7 @@ export function fixxerServiceSac(serviceNameOrSlug?: string | null): string {
 
 export type ServiceInvoiceGst = {
   taxableValue: number;
+  priceMode: GstPriceMode;
   taxPercent?: number;
   taxAmount: number;
   cgstAmount: number;
@@ -28,6 +29,7 @@ export type ServiceInvoiceGst = {
   lineItems?: {
     description?: string;
     quantity?: number;
+    unitPrice?: number;
     amount?: number;
     grossAmount?: number;
     taxableAmount?: number;
@@ -49,6 +51,7 @@ export type ServiceInvoiceGst = {
 export function readServiceInvoiceGst(invoiceData?: {
   taxableValue?: number;
   taxPercent?: number;
+  priceMode?: string;
   taxAmount?: number;
   cgstAmount?: number;
   sgstAmount?: number;
@@ -91,6 +94,7 @@ export function readServiceInvoiceGst(invoiceData?: {
             : undefined;
   return {
     taxableValue,
+    priceMode: invoiceData.priceMode === "EXCLUSIVE" ? "EXCLUSIVE" : "INCLUSIVE",
     taxPercent: invoiceData.taxPercent == null ? undefined : Number(invoiceData.taxPercent),
     taxAmount,
     cgstAmount: Number(invoiceData.cgstAmount) || 0,
@@ -111,96 +115,151 @@ function inrPlain(amount: number): string {
   });
 }
 
+function aggregatedServiceGst(gst: ServiceInvoiceGst) {
+  const lines = gst.lineItems || [];
+  if (!lines.length) return gst;
+  const sum = (
+    key: "taxableAmount" | "taxAmount" | "cgstAmount" | "sgstAmount" | "igstAmount",
+  ) => lines.reduce((total, line) => total + (Number(line[key]) || 0), 0);
+  const taxableValue = sum("taxableAmount");
+  const taxAmount = sum("taxAmount");
+  const cgstAmount = sum("cgstAmount");
+  const sgstAmount = sum("sgstAmount");
+  const igstAmount = sum("igstAmount");
+  return {
+    ...gst,
+    taxableValue: taxableValue > 0 ? taxableValue : gst.taxableValue,
+    taxAmount: taxAmount > 0 ? taxAmount : gst.taxAmount,
+    cgstAmount: cgstAmount > 0 ? cgstAmount : gst.cgstAmount,
+    sgstAmount: sgstAmount > 0 ? sgstAmount : gst.sgstAmount,
+    igstAmount: igstAmount > 0 ? igstAmount : gst.igstAmount,
+  };
+}
+
 /** Job-sheet `<tfoot>` rows (table with amount in last column). */
 export function serviceGstJobSheetRows(
   invoiceData?: Parameters<typeof readServiceInvoiceGst>[0],
 ): string {
-  const gst = readServiceInvoiceGst(invoiceData);
-  if (!gst) return "";
-  const snapshotRows = (gst.lineItems || []).flatMap((line) => {
-    const description = line.description || "Invoice line";
-    const classification = line.classificationCode
-      ? ` · ${line.classificationType || "HSN/SAC"} ${line.classificationCode}`
-      : "";
-    if (line.taxableAmount == null) {
-      return [`<tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">${description}${classification} · GST configuration pending</td><td style="text-align:right;">—</td></tr>`];
-    }
-    const rows = [`<tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">${description}${classification} · Taxable value</td><td style="text-align:right;">${inrPlain(Number(line.taxableAmount))}</td></tr>`];
-    const lineSupplyType =
-      line.supplyType === "INTER" || line.supplyType === "INTRA"
-        ? line.supplyType
-        : gst.supplyType;
-    const rateLabel = line.taxPercent == null ? "" : ` ${Number(line.taxPercent) / (lineSupplyType === "INTER" ? 1 : 2)}%`;
-    if (lineSupplyType === "INTER" && Number(line.igstAmount) > 0) {
-      rows.push(`<tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">IGST${rateLabel} (included)</td><td style="text-align:right;">${inrPlain(Number(line.igstAmount))}</td></tr>`);
-    } else if (lineSupplyType === "INTRA" && Number(line.taxAmount) > 0) {
-      rows.push(`<tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">CGST${rateLabel} (included)</td><td style="text-align:right;">${inrPlain(Number(line.cgstAmount))}</td></tr>`);
-      rows.push(`<tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">SGST${rateLabel} (included)</td><td style="text-align:right;">${inrPlain(Number(line.sgstAmount))}</td></tr>`);
-    } else if (Number(line.taxAmount) > 0) {
-      rows.push(`<tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">GST included · supply type pending</td><td style="text-align:right;">${inrPlain(Number(line.taxAmount))}</td></tr>`);
-    }
-    return rows;
-  });
-  const rows = snapshotRows.length
-    ? snapshotRows.join("")
-    : `<tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">Taxable value</td><td style="text-align:right;">${inrPlain(gst.taxableValue)}</td></tr>
-       ${gst.supplyType === "INTER"
-         ? `<tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">IGST${gst.taxPercent == null ? "" : ` ${gst.taxPercent}%`} (included)</td><td style="text-align:right;">${inrPlain(gst.igstAmount)}</td></tr>`
-         : gst.supplyType === "INTRA"
-           ? `<tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">CGST (included)</td><td style="text-align:right;">${inrPlain(gst.cgstAmount)}</td></tr>
-              <tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">SGST (included)</td><td style="text-align:right;">${inrPlain(gst.sgstAmount)}</td></tr>`
-           : `<tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">GST included · supply type pending</td><td style="text-align:right;">${inrPlain(gst.taxAmount)}</td></tr>`}`;
-  const configurationNote = gst.taxConfigurationComplete === false
-    ? `<tr><td colspan="6" style="text-align:right;color:#a16207;">Some lines need GST rate, HSN/SAC, or place-of-supply configuration.</td></tr>`
-    : "";
+  const parsed = readServiceInvoiceGst(invoiceData);
+  if (!parsed) return "";
+  const gst = aggregatedServiceGst(parsed);
+  const taxTreatment = gst.priceMode === "EXCLUSIVE" ? "added" : "included";
+  const half = gst.taxPercent == null ? undefined : Number(gst.taxPercent) / 2;
+  const halfRate = half == null ? "" : ` ${half}%`;
+  const taxRows =
+    gst.supplyType === "INTER" && gst.igstAmount > 0
+      ? `<tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">IGST${gst.taxPercent == null ? "" : ` ${gst.taxPercent}%`} (${taxTreatment})</td><td style="text-align:right;">${inrPlain(gst.igstAmount)}</td></tr>`
+      : gst.supplyType === "INTRA" && gst.taxAmount > 0
+        ? `<tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">CGST${halfRate} (${taxTreatment})</td><td style="text-align:right;">${inrPlain(gst.cgstAmount)}</td></tr>
+           <tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">SGST${halfRate} (${taxTreatment})</td><td style="text-align:right;">${inrPlain(gst.sgstAmount)}</td></tr>`
+        : gst.taxAmount > 0
+          ? `<tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">GST ${taxTreatment} · supply type pending</td><td style="text-align:right;">${inrPlain(gst.taxAmount)}</td></tr>`
+          : "";
   return `
         ${gst.sacCode ? `<tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">SAC ${gst.sacCode}</td><td style="text-align:right;">—</td></tr>` : ""}
-        ${rows}${configurationNote}`;
+        ${gst.taxableValue > 0 ? `<tr><td colspan="5" style="border-left:none;text-align:right;" class="lbl">Taxable value</td><td style="text-align:right;">${inrPlain(gst.taxableValue)}</td></tr>` : ""}${taxRows}`;
 }
 
 /** Retail bill totals block (flex rows). */
 export function serviceGstBillTotalsHtml(
   invoiceData?: Parameters<typeof readServiceInvoiceGst>[0],
 ): string {
-  const gst = readServiceInvoiceGst(invoiceData);
-  if (!gst) return "";
-  const snapshotRows = (gst.lineItems || []).flatMap((line) => {
-    const title = `${line.description || "Invoice line"}${line.classificationCode ? ` · ${line.classificationType || "HSN/SAC"} ${line.classificationCode}` : ""}`;
-    const lineLabel = gst.lineItems?.length === 1 ? "" : `${title} · `;
-    if (line.taxableAmount == null) {
-      return [`<div class="total-row"><span>${title} · GST configuration pending</span><span>—</span></div>`];
-    }
-    const rows = [`<div class="total-row"><span>${lineLabel}Taxable value</span><span>₹${inrPlain(Number(line.taxableAmount))}</span></div>`];
-    const lineSupplyType =
+  const parsed = readServiceInvoiceGst(invoiceData);
+  if (!parsed) return "";
+  const gst = aggregatedServiceGst(parsed);
+  const taxTreatment = gst.priceMode === "EXCLUSIVE" ? "added" : "included";
+  const row = (label: string, amount: number) =>
+    `<div class="total-row"><span>${label}</span><span>₹${inrPlain(amount)}</span></div>`;
+  const sacRow = gst.sacCode
+    ? `<div class="total-row"><span>SAC</span><span>${gst.sacCode}</span></div>`
+    : "";
+
+  // No per-line snapshot: fall back to the stored invoice-level totals.
+  if (!parsed.lineItems?.length) {
+    const half = gst.taxPercent == null ? undefined : Number(gst.taxPercent) / 2;
+    const halfRate = half == null ? "" : ` ${half}%`;
+    const taxRows =
+      gst.supplyType === "INTER" && gst.taxAmount > 0
+        ? row(`IGST${gst.taxPercent == null ? "" : ` ${gst.taxPercent}%`} (${taxTreatment})`, gst.igstAmount)
+        : gst.supplyType === "INTRA" && gst.taxAmount > 0
+          ? row(`CGST${halfRate} (${taxTreatment})`, gst.cgstAmount) + row(`SGST${halfRate} (${taxTreatment})`, gst.sgstAmount)
+          : gst.taxAmount > 0
+            ? row(`GST ${taxTreatment} · supply type pending`, gst.taxAmount)
+            : "";
+    return `
+    ${sacRow}
+    ${gst.taxableValue > 0 ? row("Taxable value", gst.taxableValue) : ""}
+    ${taxRows}`;
+  }
+
+  // Group configured lines by supply type × GST rate using the persisted
+  // per-line breakdown. Lines without a configured rate (taxableAmount null)
+  // are marked Pending in the items table and excluded here — no tax is
+  // invented for them and the payable total is never altered.
+  type GstGroup = {
+    supplyType?: GstSupplyType;
+    taxPercent?: number;
+    taxableValue: number;
+    taxAmount: number;
+    cgstAmount: number;
+    sgstAmount: number;
+    igstAmount: number;
+  };
+  const groups = new Map<string, GstGroup>();
+  for (const line of parsed.lineItems) {
+    if (line.taxableAmount == null) continue;
+    const supplyType =
       line.supplyType === "INTER" || line.supplyType === "INTRA"
         ? line.supplyType
         : gst.supplyType;
-    if (lineSupplyType === "INTER" && Number(line.igstAmount) > 0) {
-      rows.push(`<div class="total-row"><span>${lineLabel}IGST${line.taxPercent == null ? "" : ` ${line.taxPercent}%`} included</span><span>₹${inrPlain(Number(line.igstAmount))}</span></div>`);
-    } else if (lineSupplyType === "INTRA" && Number(line.taxAmount) > 0) {
-      const half = line.taxPercent == null ? undefined : Number(line.taxPercent) / 2;
-      rows.push(`<div class="total-row"><span>${lineLabel}CGST${half == null ? "" : ` ${half}%`} included</span><span>₹${inrPlain(Number(line.cgstAmount))}</span></div>`);
-      rows.push(`<div class="total-row"><span>${lineLabel}SGST${half == null ? "" : ` ${half}%`} included</span><span>₹${inrPlain(Number(line.sgstAmount))}</span></div>`);
-    } else if (Number(line.taxAmount) > 0) {
-      rows.push(`<div class="total-row"><span>${lineLabel}GST included · supply type pending</span><span>₹${inrPlain(Number(line.taxAmount))}</span></div>`);
-    }
-    return rows;
-  });
-  if (snapshotRows.length) {
-    return `${snapshotRows.join("")}${gst.taxConfigurationComplete === false ? `<div class="total-row"><span>GST configuration</span><span>Pending for some lines</span></div>` : ""}`;
+    const taxPercent = line.taxPercent ?? gst.taxPercent;
+    const key = `${supplyType || "UNKNOWN"}|${taxPercent ?? ""}`;
+    const group = groups.get(key) || {
+      supplyType,
+      taxPercent,
+      taxableValue: 0,
+      taxAmount: 0,
+      cgstAmount: 0,
+      sgstAmount: 0,
+      igstAmount: 0,
+    };
+    group.taxableValue += Number(line.taxableAmount) || 0;
+    group.taxAmount += Number(line.taxAmount) || 0;
+    group.cgstAmount += Number(line.cgstAmount) || 0;
+    group.sgstAmount += Number(line.sgstAmount) || 0;
+    group.igstAmount += Number(line.igstAmount) || 0;
+    groups.set(key, group);
   }
-  const taxRows =
-    gst.supplyType === "INTER"
-      ? `<div class="total-row"><span>IGST${gst.taxPercent == null ? "" : ` ${gst.taxPercent}%`} (included)</span><span>₹${inrPlain(gst.igstAmount)}</span></div>`
-      : gst.supplyType === "INTRA"
-        ? `<div class="total-row"><span>CGST (included)</span><span>₹${inrPlain(gst.cgstAmount)}</span></div>
-          <div class="total-row"><span>SGST (included)</span><span>₹${inrPlain(gst.sgstAmount)}</span></div>`
-        : `<div class="total-row"><span>GST included · supply type pending</span><span>₹${inrPlain(gst.taxAmount)}</span></div>`;
+  const groupList = [...groups.values()];
+  const missingRate = parsed.lineItems.some((line) => line.taxableAmount == null);
+  const warning =
+    missingRate && parsed.lineItems.some((line) => Number(line.amount || line.grossAmount || Number(line.unitPrice || 0) * Number(line.quantity || 0) || 0) > 0)
+      ? `<div class="gst-warning">Tax breakup incomplete — shown only for configured lines.</div>`
+      : "";
+  if (!groupList.length) return warning;
+
+  const groupTaxRows = (group: GstGroup) => {
+    if (group.supplyType === "INTER" && group.igstAmount > 0) {
+      return row(`IGST${group.taxPercent == null ? "" : ` ${group.taxPercent}%`} ${taxTreatment}`, group.igstAmount);
+    }
+    if (group.supplyType === "INTRA" && group.taxAmount > 0) {
+      const half = group.taxPercent == null ? undefined : Number(group.taxPercent) / 2;
+      const rate = half == null ? "" : ` ${half}%`;
+      return (
+        row(`CGST${rate} ${taxTreatment}`, group.cgstAmount) +
+        row(`SGST${rate} ${taxTreatment}`, group.sgstAmount)
+      );
+    }
+    return group.taxAmount > 0
+      ? row(`GST ${taxTreatment} · supply type pending`, group.taxAmount)
+      : "";
+  };
+
+  const taxableSubtotal = groupList.reduce((sum, g) => sum + g.taxableValue, 0);
   return `
-    ${gst.sacCode ? `<div class="total-row"><span>SAC</span><span>${gst.sacCode}</span></div>` : ""}
-    ${gst.taxableValue > 0 ? `<div class="total-row"><span>Taxable value</span><span>₹${inrPlain(gst.taxableValue)}</span></div>` : ""}
-    ${gst.taxAmount > 0 ? taxRows : ""}
-    ${gst.taxConfigurationComplete === false ? `<div class="total-row"><span>GST configuration</span><span>Pending for some lines</span></div>` : ""}`;
+    ${row("Taxable subtotal", taxableSubtotal)}
+    ${groupList.map(groupTaxRows).join("")}
+    ${warning}`;
 }
 
 export function roundMoney(value: number): number {
@@ -284,7 +343,9 @@ export function breakdownGstInvoice(input: {
       classificationType: row.classificationType,
       grossAmountBeforeDiscount: grossBeforeDiscount,
       discountAmount: Number(row.discountAmount) || 0,
-      taxConfigurationComplete: lineGross <= 0 || (taxConfigured && !!String(row.hsn || "").trim()),
+      taxConfigurationComplete: lineGross <= 0 || taxConfigured,
+      hsnConfigured: !!String(row.hsn || "").trim(),
+      classificationIssues: lineGross > 0 && !row.hsn ? [`${row.description}: HSN/SAC classification requires configuration`] : [],
     };
   });
 
@@ -311,14 +372,15 @@ export function breakdownGstInvoice(input: {
     cgstRate: supplyType === "INTRA" && rates.length === 1 && rates[0] ? rates[0] / 2 : 0,
     sgstRate: supplyType === "INTRA" && rates.length === 1 && rates[0] ? rates[0] / 2 : 0,
     igstRate: supplyType === "INTER" && rates.length === 1 ? rates[0] : 0,
+    hsnConfigured: lineItems.every((row) => row.taxConfigurationComplete || Number(row.amount || 0) <= 0),
+    classificationIssues: lineItems.flatMap((row) => row.classificationIssues),
     taxConfigurationComplete:
       lineItems.every((row) => row.taxConfigurationComplete) &&
       (taxAmount <= 0 || supplyType != null),
-    taxConfigurationIssues: [
-      ...lineItems.flatMap((row) => row.taxConfigurationComplete ? [] : [
-        `${row.description}: GST rate or HSN/SAC classification requires configuration`,
-      ]),
-      ...(taxAmount > 0 && !supplyType ? ["Place-of-supply type requires configuration"] : []),
-    ],
+    taxConfigurationIssues: lineItems.flatMap((row) => row.taxConfigurationComplete ? [] : [
+      `${row.description}: GST rate or place-of-supply type requires configuration`,
+    ]),
+    ...(taxAmount > 0 && !supplyType ? { supplyTypeIssues: ["Place-of-supply type requires configuration"] } : {}),
   };
 }
+

@@ -122,7 +122,7 @@ export default function BulkUploadPage() {
             {file ? file.name : "Drop your file here, or click to browse"}
           </p>
           <p style={{ fontSize: 12, color: "var(--admin-text-muted)" }}>
-            Supports CSV and XLSX • Max 50MB • Columns: partNumber, name, category, price, stock, manufacturer
+            Supports CSV and XLSX • Max 50MB • Columns: partNumber, name, category, price, stock, manufacturer, optional: hsnCode, gstRatePercent
           </p>
         </div>
       </div>
