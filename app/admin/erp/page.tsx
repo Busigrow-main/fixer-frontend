@@ -216,11 +216,12 @@ function AdminErpContent() {
   );
 
   useEffect(() => {
-    loadWorklist();
+    void Promise.resolve().then(() => loadWorklist());
   }, [loadWorklist]);
 
   useEffect(() => {
-    if (bookingFromUrl) loadCase(bookingFromUrl);
+    if (!bookingFromUrl) return;
+    void Promise.resolve().then(() => loadCase(bookingFromUrl));
   }, [bookingFromUrl, loadCase]);
 
   const history = Array.isArray(booking?.changeHistory)

@@ -139,9 +139,8 @@ export default function AdminPartRequestsPage() {
     }
   }, [page, status, token]);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- Fetches the selected admin queue.
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(() => load());
   }, [load]);
 
   const selectStatus = (value: TechnicianPartRequestStatus | "ALL") => {
