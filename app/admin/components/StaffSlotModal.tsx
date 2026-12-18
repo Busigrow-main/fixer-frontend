@@ -63,6 +63,21 @@ type SlotCheckData = {
   freeTechnicians?: { _id: string; name: string }[];
 };
 
+/** R7 dry-run: later jobs that would move if this slot is saved. */
+type ChangePreview = {
+  live?: boolean;
+  proposed?: { start: string; end: string };
+  autoShiftedHours?: number;
+  outsideWorkingHours?: boolean;
+  cascades?: {
+    bookingId: string;
+    from: { start: string; end: string };
+    to: { start: string; end: string };
+  }[];
+  overflow?: string[];
+  customersToNotify?: string[];
+};
+
 /** Admin-facing text for a clash-check result (busy / off duty / outside hours). */
 function describeCheck(data: {
   conflicts?: { start: string; end: string }[];
@@ -97,10 +112,7 @@ export default function StaffSlotModal({
   // A running job keeps its start — unless it never had a slot (set one now).
   const lockStart = running && !!booking.scheduledStart;
   const staff = useMemo(
-    () =>
-      technicians.filter(
-        (t) => isFixxerStaff(t) && t.isActive !== false,
-      ),
+    () => technicians.filter((t) => isFixxerStaff(t) && t.isActive !== false),
     [technicians],
   );
   const currentTechId =
@@ -128,7 +140,8 @@ export default function StaffSlotModal({
     booking.scheduledStart && booking.scheduledEnd
       ? String(
           Math.round(
-            (new Date(booking.scheduledEnd).getTime() - new Date(booking.scheduledStart).getTime()) /
+            (new Date(booking.scheduledEnd).getTime() -
+              new Date(booking.scheduledStart).getTime()) /
               60_000,
           ),
         )
@@ -136,10 +149,17 @@ export default function StaffSlotModal({
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [conflictState, setConflictState] = useState<{ key: string; value: SlotConflict } | null>(null);
+  const [conflictState, setConflictState] = useState<{ key: string; value: SlotConflict } | null>(
+    null,
+  );
   const [previewState, setPreviewState] = useState<{
     key: string;
     value: SlotConflict | "free" | null;
+  } | null>(null);
+  const [cascadePreview, setCascadePreview] = useState<{
+    key: string;
+    value: ChangePreview | null;
+    error?: string;
   } | null>(null);
   const [overrideState, setOverrideState] = useState<{
     key: string;
@@ -147,11 +167,16 @@ export default function StaffSlotModal({
     reason: string;
   } | null>(null);
 
-  const inputError = validateSlotInput({ date, start, durationMinutes: duration }, { runningJob: running });
+  const inputError = validateSlotInput(
+    { date, start, durationMinutes: duration },
+    { runningJob: running },
+  );
   const outsideHours = !inputError && isOutsideWorkingHours({ start, durationMinutes: duration });
   const slotKey = [booking._id, mode, technicianId, date, start, duration].join("|");
   const conflict = conflictState?.key === slotKey ? conflictState.value : null;
   const preview = previewState?.key === slotKey ? previewState.value : null;
+  const changePreview = cascadePreview?.key === slotKey ? cascadePreview.value : null;
+  const changePreviewError = cascadePreview?.key === slotKey ? cascadePreview.error : undefined;
   const overrideOpen = overrideState?.key === slotKey && overrideState.open;
   const overrideReason = overrideState?.key === slotKey ? overrideState.reason : "";
   const runningPreview =
@@ -204,12 +229,52 @@ export default function StaffSlotModal({
     };
   }, [token, technicianId, date, start, duration, inputError, running, slotKey, booking._id]);
 
+  // R7 change-preview: which later jobs would move (read-only; assign uses schedule/check).
+  useEffect(() => {
+    if (!token || mode !== "reschedule" || inputError) {
+      return;
+    }
+    const slot = slotFromInput({ date, start, durationMinutes: duration });
+    const key = slotKey;
+    const ctrl = new AbortController();
+    const t = setTimeout(async () => {
+      try {
+        const qs = new URLSearchParams({
+          bookingId: booking._id,
+          newStart: slot.scheduledStart,
+          newEnd: slot.scheduledEnd,
+        });
+        const res = await fetch(`${API_URL}/erp/change-preview?${qs}`, {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: ctrl.signal,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setCascadePreview({
+            key,
+            value: null,
+            error: errorMessage(data, "Could not preview schedule changes."),
+          });
+          return;
+        }
+        setCascadePreview({ key, value: data as ChangePreview });
+      } catch {
+        /* aborted or offline */
+      }
+    }, 300);
+    return () => {
+      clearTimeout(t);
+      ctrl.abort();
+    };
+  }, [token, mode, date, start, duration, inputError, slotKey, booking._id]);
+
   const submit = async (opts: { technicianId?: string; override?: boolean } = {}) => {
     if (!token) return;
     const techId = opts.technicianId || technicianId;
     if (!techId) return setError("Pick a technician");
     if (inputError) return setError(inputError);
-    if (opts.override && !overrideReason.trim()) return setError("Give a reason to go ahead anyway");
+    if (opts.override && !overrideReason.trim())
+      return setError("Give a reason to go ahead anyway");
     const requestKey = [booking._id, mode, techId, date, start, duration].join("|");
     if (techId !== technicianId) setTechnicianId(techId);
 
@@ -263,7 +328,12 @@ export default function StaffSlotModal({
     (shown.outsideWorkingHours || suggestedTimeOutsideHours) &&
     !shown.technicianUnavailable;
   const serviceName = typeof booking.serviceId === "object" ? booking.serviceId?.name : "";
-  const title = mode === "assign" ? "Schedule Fixxer technician" : running ? "Extend running job" : "Edit schedule";
+  const title =
+    mode === "assign"
+      ? "Schedule Fixxer technician"
+      : running
+        ? "Extend running job"
+        : "Edit schedule";
 
   return (
     <div className="admin-modal-overlay" onClick={() => !submitting && onClose()}>
@@ -278,7 +348,11 @@ export default function StaffSlotModal({
                 {mode === "assign" ? "NEW ASSIGNMENT" : running ? "LIVE JOB" : "SCHEDULE"}
               </span>
               <h2>{title}</h2>
-              <p>{running ? "Keep the start time and update the planned finish." : "Choose a technician and a clear time slot."}</p>
+              <p>
+                {running
+                  ? "Keep the start time and update the planned finish."
+                  : "Choose a technician and a clear time slot."}
+              </p>
             </div>
           </div>
           <button
@@ -306,7 +380,9 @@ export default function StaffSlotModal({
 
           {mode === "assign" && (
             <div className="staff-slot-field">
-              <label className="admin-label" htmlFor="staff-slot-technician">Technician</label>
+              <label className="admin-label" htmlFor="staff-slot-technician">
+                Technician
+              </label>
               <select
                 id="staff-slot-technician"
                 className="admin-input admin-select"
@@ -316,7 +392,8 @@ export default function StaffSlotModal({
                 <option value="">Select a Fixxer technician</option>
                 {staff.map((t) => (
                   <option key={t._id} value={t._id}>
-                    {t.name}{t.availabilityStatus === "UNAVAILABLE" ? " (Off duty)" : ""}
+                    {t.name}
+                    {t.availabilityStatus === "UNAVAILABLE" ? " (Off duty)" : ""}
                   </option>
                 ))}
               </select>
@@ -325,7 +402,9 @@ export default function StaffSlotModal({
 
           <div className="staff-slot-fields">
             <div className="staff-slot-field">
-              <label className="admin-label" htmlFor="staff-slot-date">Date</label>
+              <label className="admin-label" htmlFor="staff-slot-date">
+                Date
+              </label>
               <input
                 id="staff-slot-date"
                 type="date"
@@ -337,7 +416,9 @@ export default function StaffSlotModal({
               />
             </div>
             <div className="staff-slot-field">
-              <label className="admin-label" htmlFor="staff-slot-start">Start time</label>
+              <label className="admin-label" htmlFor="staff-slot-start">
+                Start time
+              </label>
               <input
                 id="staff-slot-start"
                 type="time"
@@ -371,6 +452,57 @@ export default function StaffSlotModal({
               : "Working hours are 8 AM–9 PM. If the requested slot is busy, this booking moves forward by whole hours; existing bookings stay in place."}
           </p>
 
+          {mode === "reschedule" && changePreview && (
+            <div className="staff-slot-feedback staff-slot-feedback-shift" role="status">
+              <span className="material-symbols-outlined">preview</span>
+              <div className="staff-slot-feedback-content">
+                <div>
+                  <strong>Change preview</strong>
+                  {changePreview.proposed?.start && changePreview.proposed?.end ? (
+                    <span>
+                      {" "}
+                      · lands at{" "}
+                      {formatIstRange(changePreview.proposed.start, changePreview.proposed.end)}
+                      {(changePreview.autoShiftedHours ?? 0) > 0
+                        ? ` (shifted +${changePreview.autoShiftedHours}h)`
+                        : ""}
+                    </span>
+                  ) : null}
+                </div>
+                {(changePreview.cascades?.length ?? 0) === 0 &&
+                (changePreview.overflow?.length ?? 0) === 0 ? (
+                  <div>No later jobs would move.</div>
+                ) : (
+                  <>
+                    {(changePreview.cascades ?? []).map((c) => (
+                      <div key={c.bookingId}>
+                        Later job …{c.bookingId.slice(-6).toUpperCase()}:{" "}
+                        {formatIstRange(c.from.start, c.from.end)} →{" "}
+                        <strong>{formatIstRange(c.to.start, c.to.end)}</strong>
+                      </div>
+                    ))}
+                    {(changePreview.overflow ?? []).map((id) => (
+                      <div key={id}>
+                        …{id.slice(-6).toUpperCase()} would overflow past 9 PM (shown on the board).
+                      </div>
+                    ))}
+                  </>
+                )}
+                {(changePreview.customersToNotify?.length ?? 0) > 1 ? (
+                  <div className="staff-slot-feedback-note">
+                    {changePreview.customersToNotify!.length} customers would need an update.
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          )}
+
+          {mode === "reschedule" && changePreviewError && !changePreview && (
+            <p role="status" className="staff-slot-help">
+              Preview unavailable: {changePreviewError}
+            </p>
+          )}
+
           {preview === "free" && !conflict && technicianId && (
             <div className="staff-slot-feedback staff-slot-feedback-success" role="status">
               <span className="material-symbols-outlined">check_circle</span>
@@ -382,8 +514,13 @@ export default function StaffSlotModal({
           )}
 
           {shown && technicianId && (
-            <div className={`staff-slot-feedback ${willAutoShift ? "staff-slot-feedback-shift" : "staff-slot-feedback-warning"}`} role="alert">
-              <span className="material-symbols-outlined">{willAutoShift ? "schedule" : "info"}</span>
+            <div
+              className={`staff-slot-feedback ${willAutoShift ? "staff-slot-feedback-shift" : "staff-slot-feedback-warning"}`}
+              role="alert"
+            >
+              <span className="material-symbols-outlined">
+                {willAutoShift ? "schedule" : "info"}
+              </span>
               <div className="staff-slot-feedback-content">
                 <div>
                   <strong>{techName(technicianId)}</strong>: {shown.message}
@@ -391,11 +528,12 @@ export default function StaffSlotModal({
                 {willAutoShift && (
                   <div>
                     This booking will automatically move to{" "}
-                    <strong>{formatIstTime(shown.nextFreeStart!)}</strong>. The existing booking will
-                    not move.
+                    <strong>{formatIstTime(shown.nextFreeStart!)}</strong>. The existing booking
+                    will not move.
                     {suggestedTimeOutsideHours && (
                       <span className="staff-slot-feedback-note">
-                        {" "}The suggested time is outside working hours and needs a reason to confirm.
+                        {" "}
+                        The suggested time is outside working hours and needs a reason to confirm.
                       </span>
                     )}
                   </div>
@@ -484,7 +622,12 @@ export default function StaffSlotModal({
         </div>
 
         <div className="admin-modal-footer">
-          <button type="button" className="admin-btn admin-btn-secondary" disabled={submitting} onClick={onClose}>
+          <button
+            type="button"
+            className="admin-btn admin-btn-secondary"
+            disabled={submitting}
+            onClick={onClose}
+          >
             Cancel
           </button>
           <button
@@ -498,9 +641,7 @@ export default function StaffSlotModal({
               (requiresReason && overrideOpen)
             }
             onClick={() =>
-              requiresReason
-                ? setOverrideState({ key: slotKey, open: true, reason: "" })
-                : submit()
+              requiresReason ? setOverrideState({ key: slotKey, open: true, reason: "" }) : submit()
             }
           >
             {submitting
@@ -508,12 +649,12 @@ export default function StaffSlotModal({
               : requiresReason
                 ? "Add reason to continue"
                 : willAutoShift
-                ? `Schedule at ${formatIstTime(shown!.nextFreeStart!)}`
-                : mode === "assign"
-                  ? "Schedule booking"
-                  : running
-                    ? "Save extension"
-                    : "Save schedule"}
+                  ? `Schedule at ${formatIstTime(shown!.nextFreeStart!)}`
+                  : mode === "assign"
+                    ? "Schedule booking"
+                    : running
+                      ? "Save extension"
+                      : "Save schedule"}
           </button>
         </div>
       </div>
