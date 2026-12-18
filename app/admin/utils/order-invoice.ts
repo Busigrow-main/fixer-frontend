@@ -27,9 +27,6 @@ export const DEFAULT_INVOICE_SELLER: InvoiceSoldBy = {
   website: "www.fixxer.in",
 };
 
-export const DEFAULT_PLACE_OF_SUPPLY = "Bihar";
-export const DEFAULT_SUPPLY_TYPE: InvoiceSupplyType = "INTRA";
-
 export function resolveInvoiceSeller(order: any): InvoiceSoldBy {
   const soldBy = order?.invoiceData?.soldBy || {};
   return {
@@ -137,6 +134,15 @@ type LineRow = {
   unitPrice: number;
   amount: number;
   hsn?: string;
+  taxableAmount?: number;
+  taxAmount?: number;
+  taxPercent?: number;
+  cgstAmount?: number;
+  sgstAmount?: number;
+  igstAmount?: number;
+  classificationType?: "HSN" | "SAC";
+  taxConfigurationComplete?: boolean;
+  supplyType?: InvoiceSupplyType;
 };
 
 function resolveLineItems(order: any): LineRow[] {
@@ -144,14 +150,21 @@ function resolveLineItems(order: any): LineRow[] {
   if (inv?.lineItems?.length) {
     const applianceQuantity =
       order.orderType === "appliance" ? order.applianceItem?.quantity : 1;
-    return normalizeBillLines(inv.lineItems, applianceQuantity).map((row, index) => ({
+    return normalizeBillLines(inv.lineItems, applianceQuantity).map((row) => ({
       description: row.description,
       quantity: row.quantity,
       unitPrice: row.unitPrice,
       amount: row.amount ?? row.quantity * row.unitPrice,
-      hsn:
-        inv.lineItems[index]?.hsn ??
-        (order.orderType === "appliance" ? "8415" : "9987"),
+      hsn: row.hsn,
+      taxableAmount: row.taxableAmount,
+      taxAmount: row.taxAmount,
+      taxPercent: row.taxPercent,
+      cgstAmount: row.cgstAmount,
+      sgstAmount: row.sgstAmount,
+      igstAmount: row.igstAmount,
+      classificationType: row.classificationType,
+      taxConfigurationComplete: row.taxConfigurationComplete,
+      supplyType: row.supplyType,
     }));
   }
   if (order.orderType === "appliance" && order.applianceItem) {
@@ -164,20 +177,23 @@ function resolveLineItems(order: any): LineRow[] {
         quantity: qty,
         unitPrice: unit,
         amount: unit * qty,
-        hsn: "8415",
+        hsn: undefined,
       },
     ];
   }
   return (order.items ?? []).map((item: any) => {
     const pricePaise = typeof item.partId?.price === "number" ? item.partId.price : 0;
-    const unit = Math.round((pricePaise / 100) * 100) / 100;
+    const snapshotPrice = Number(item.priceAtPurchase);
+    const unit = Number.isFinite(snapshotPrice) && snapshotPrice >= 0
+      ? snapshotPrice
+      : Math.round((pricePaise / 100) * 100) / 100;
     const qty = item.quantity ?? 1;
     return {
       description: item.partId?.name || "Spare Part",
       quantity: qty,
       unitPrice: unit,
       amount: unit * qty,
-      hsn: "9987",
+      hsn: item.hsnCodeAtPurchase,
     };
   });
 }
@@ -210,37 +226,55 @@ export function openOrderInvoice(order: any) {
 
   const inv = order.invoiceData;
   const seller = resolveInvoiceSeller(order);
-  const placeOfSupply = String(inv?.placeOfSupply || DEFAULT_PLACE_OF_SUPPLY).trim() || DEFAULT_PLACE_OF_SUPPLY;
-  const supplyType: InvoiceSupplyType =
-    inv?.supplyType === "INTER" ? "INTER" : DEFAULT_SUPPLY_TYPE;
-  const supplyTypeLabel =
-    supplyType === "INTER" ? "Inter-State (IGST)" : "Intra-State (CGST + SGST)";
+  const placeOfSupply = String(inv?.placeOfSupply || "").trim() || "Pending configuration";
+  const inferredLineSupplyTypes = new Set(
+    (inv?.lineItems || [])
+      .map((line: any) => line.supplyType)
+      .filter((type: unknown): type is InvoiceSupplyType => type === "INTRA" || type === "INTER"),
+  );
+  const supplyType: InvoiceSupplyType | undefined =
+    inv?.supplyType === "INTER" || inv?.supplyType === "INTRA"
+      ? inv.supplyType
+      : Number(inv?.igstAmount) > 0
+        ? "INTER"
+        : Number(inv?.cgstAmount) > 0 || Number(inv?.sgstAmount) > 0
+          ? "INTRA"
+          : inferredLineSupplyTypes.size === 1
+            ? [...inferredLineSupplyTypes][0]
+            : undefined;
+  const supplyTypeLabel = supplyType === "INTER"
+    ? "Inter-State (IGST)"
+    : supplyType === "INTRA"
+      ? "Intra-State (CGST + SGST)"
+      : "Pending place-of-supply configuration";
 
   const rawLines = resolveLineItems(order);
-  const taxPercent = Number(inv?.taxPercent) || 0;
+  const taxPercent = inv?.taxPercent == null ? undefined : Number(inv.taxPercent);
   const priceMode = inv?.priceMode === "EXCLUSIVE" ? "EXCLUSIVE" : "INCLUSIVE";
-  const gst = breakdownGstInvoice({
+  const calculated = inv?.lineItems?.length ? null : breakdownGstInvoice({
     lineItems: rawLines,
     taxPercent,
     priceMode,
     supplyType,
   });
+  const lines: LineRow[] = calculated
+    ? calculated.lineItems.map((row, index) => ({ ...row, hsn: rawLines[index]?.hsn }))
+    : rawLines;
 
-  // Prefer persisted invoice totals when present; recompute for preview drafts.
-  const subtotal = Number(inv?.subtotal) || gst.taxableValue;
-  const taxAmount = Number(inv?.taxAmount) || gst.taxAmount;
-  const totalAmount = Number(inv?.totalAmount) || gst.totalAmount;
+  // Final invoices use their persisted per-line and aggregate snapshots.
+  const subtotal = inv?.subtotal != null ? Number(inv.subtotal) : calculated?.taxableValue || 0;
+  const taxAmount = inv?.taxAmount != null ? Number(inv.taxAmount) : calculated?.taxAmount || 0;
+  const totalAmount = inv?.totalAmount != null ? Number(inv.totalAmount) : calculated?.totalAmount || 0;
   const isInter = supplyType === "INTER";
-  const cgstAmount = Number(inv?.cgstAmount) || gst.cgstAmount;
-  const sgstAmount = Number(inv?.sgstAmount) || gst.sgstAmount;
-  const igstAmount = Number(inv?.igstAmount) || gst.igstAmount;
-  const cgstRate = gst.cgstRate;
-  const sgstRate = gst.sgstRate;
-  const igstRate = gst.igstRate;
-  const lines = gst.lineItems.map((row, index) => ({
-    ...row,
-    hsn: rawLines[index]?.hsn,
-  }));
+  const isIntra = supplyType === "INTRA";
+  const cgstAmount = inv?.cgstAmount != null ? Number(inv.cgstAmount) : calculated?.cgstAmount || 0;
+  const sgstAmount = inv?.sgstAmount != null ? Number(inv.sgstAmount) : calculated?.sgstAmount || 0;
+  const igstAmount = inv?.igstAmount != null ? Number(inv.igstAmount) : calculated?.igstAmount || 0;
+  const aggregateRate = inv?.taxPercent == null ? calculated?.taxPercent : Number(inv.taxPercent);
+  const taxConfigurationIncomplete =
+    inv?.taxConfigurationComplete === false ||
+    lines.some((line) => line.taxConfigurationComplete === false) ||
+    (taxAmount > 0 && !supplyType);
 
   const isPaid = order.paymentStatus === "PAID" || order.isBilled;
   const paymentMode = isPaid ? "Paid" : "Pending";
@@ -248,16 +282,32 @@ export function openOrderInvoice(order: any) {
   const itemsHtml = lines
     .map((row, index) => {
       if (isInter) {
+        const rate = row.taxPercent;
         return `
         <tr>
           <td class="c">${index + 1}</td>
           <td class="l">${escapeHtml(row.description)}</td>
-          <td class="c">${escapeHtml(row.hsn)}</td>
+          <td class="c">${escapeHtml(row.hsn || "—")}</td>
           <td class="c">${row.quantity}</td>
           <td class="r">${formatInrPlain(row.unitPrice)}</td>
-          <td class="r">${formatInrPlain(row.taxableAmount)}</td>
-          <td class="c">${igstRate ? `${igstRate}%` : "—"}</td>
-          <td class="r">${igstRate ? formatInrPlain(row.igstAmount) : "—"}</td>
+          <td class="r">${row.taxableAmount == null ? "—" : formatInrPlain(row.taxableAmount)}</td>
+          <td class="c">${rate == null ? "—" : `${rate}%`}</td>
+          <td class="r">${row.igstAmount == null ? "—" : formatInrPlain(row.igstAmount)}</td>
+          <td class="r b">${formatInrPlain(row.amount)}</td>
+        </tr>`;
+      }
+
+      if (!isIntra) {
+        return `
+        <tr>
+          <td class="c">${index + 1}</td>
+          <td class="l">${escapeHtml(row.description)}</td>
+          <td class="c">${escapeHtml(row.hsn || "—")}</td>
+          <td class="c">${row.quantity}</td>
+          <td class="r">${formatInrPlain(row.unitPrice)}</td>
+          <td class="r">${row.taxableAmount == null ? "—" : formatInrPlain(row.taxableAmount)}</td>
+          <td class="c">${row.taxPercent == null ? "—" : `${row.taxPercent}%`}</td>
+          <td class="r">${row.taxAmount == null ? "—" : formatInrPlain(row.taxAmount)}</td>
           <td class="r b">${formatInrPlain(row.amount)}</td>
         </tr>`;
       }
@@ -266,14 +316,14 @@ export function openOrderInvoice(order: any) {
         <tr>
           <td class="c">${index + 1}</td>
           <td class="l">${escapeHtml(row.description)}</td>
-          <td class="c">${escapeHtml(row.hsn)}</td>
+          <td class="c">${escapeHtml(row.hsn || "—")}</td>
           <td class="c">${row.quantity}</td>
           <td class="r">${formatInrPlain(row.unitPrice)}</td>
-          <td class="r">${formatInrPlain(row.taxableAmount)}</td>
-          <td class="c">${cgstRate ? `${cgstRate}%` : "—"}</td>
-          <td class="r">${cgstRate ? formatInrPlain(row.cgstAmount) : "—"}</td>
-          <td class="c">${sgstRate ? `${sgstRate}%` : "—"}</td>
-          <td class="r">${sgstRate ? formatInrPlain(row.sgstAmount) : "—"}</td>
+          <td class="r">${row.taxableAmount == null ? "—" : formatInrPlain(row.taxableAmount)}</td>
+          <td class="c">${row.taxPercent == null ? "—" : `${row.taxPercent / 2}%`}</td>
+          <td class="r">${row.cgstAmount == null ? "—" : formatInrPlain(row.cgstAmount)}</td>
+          <td class="c">${row.taxPercent == null ? "—" : `${row.taxPercent / 2}%`}</td>
+          <td class="r">${row.sgstAmount == null ? "—" : formatInrPlain(row.sgstAmount)}</td>
           <td class="r b">${formatInrPlain(row.amount)}</td>
         </tr>`;
     })
@@ -282,22 +332,29 @@ export function openOrderInvoice(order: any) {
   const taxHeadings = isInter
     ? `<th style="width:44px">IGST</th>
           <th style="width:64px">Amt (₹)</th>`
-    : `<th style="width:44px">CGST</th>
+    : isIntra
+      ? `<th style="width:44px">CGST</th>
           <th style="width:64px">Amt (₹)</th>
           <th style="width:44px">SGST</th>
-          <th style="width:64px">Amt (₹)</th>`;
+          <th style="width:64px">Amt (₹)</th>`
+      : `<th style="width:44px">GST %</th>
+          <th style="width:64px">GST Amt (₹)</th>`;
 
-  const taxSummaryRows =
-    taxAmount > 0
-      ? isInter
-        ? `<tr><td>IGST @ ${igstRate}%</td><td>₹${formatInrPlain(igstAmount)}</td></tr>
-        <tr><td>Total Tax (included)</td><td>₹${formatInrPlain(taxAmount)}</td></tr>`
-        : `<tr><td>CGST @ ${cgstRate}%</td><td>₹${formatInrPlain(cgstAmount)}</td></tr>
-        <tr><td>SGST @ ${sgstRate}%</td><td>₹${formatInrPlain(sgstAmount)}</td></tr>
-        <tr><td>Total Tax (included)</td><td>₹${formatInrPlain(taxAmount)}</td></tr>`
-      : `<tr><td>GST</td><td>₹0.00</td></tr>`;
+  const rateLabel = aggregateRate == null ? "" : ` @ ${aggregateRate}%`;
+  const taxSummaryRows = taxAmount > 0
+    ? isInter
+      ? `<tr><td>IGST${rateLabel} (included)</td><td>₹${formatInrPlain(igstAmount)}</td></tr>
+        <tr><td>Total GST included</td><td>₹${formatInrPlain(taxAmount)}</td></tr>`
+      : isIntra
+        ? `<tr><td>CGST${aggregateRate == null ? "" : ` @ ${aggregateRate / 2}%`} (included)</td><td>₹${formatInrPlain(cgstAmount)}</td></tr>
+          <tr><td>SGST${aggregateRate == null ? "" : ` @ ${aggregateRate / 2}%`} (included)</td><td>₹${formatInrPlain(sgstAmount)}</td></tr>
+          <tr><td>Total GST included</td><td>₹${formatInrPlain(taxAmount)}</td></tr>`
+        : `<tr><td>GST included · supply type pending</td><td>₹${formatInrPlain(taxAmount)}</td></tr>`
+    : taxConfigurationIncomplete
+      ? `<tr><td colspan="2" style="color:#a16207">GST details pending verified rate or HSN/SAC configuration for some lines.</td></tr>`
+      : `<tr><td>Total GST included</td><td>₹0.00</td></tr>`;
 
-  const emptyCols = isInter ? 9 : 11;
+  const emptyCols = isIntra ? 11 : 9;
   const gstinRow = seller.gstin
     ? `<p><strong>GSTIN:</strong> ${escapeHtml(seller.gstin)}</p>`
     : `<p><strong>GSTIN:</strong> —</p>`;
@@ -306,7 +363,7 @@ export function openOrderInvoice(order: any) {
     : `<p><strong>PAN:</strong> —</p>`;
   const inclusiveNote =
     priceMode === "INCLUSIVE"
-      ? `<p style="font-size:10px;color:#565959;margin:0 0 10px;">Prices are GST-inclusive. Taxable value and GST below are reverse-calculated (CGST Rule 35). Grand total matches the amount charged.</p>`
+      ? `<p style="font-size:10px;color:#565959;margin:0 0 10px;">Price inclusive of GST. Taxable value and available GST details are shown below; the grand total is the final amount payable.</p>`
       : "";
 
   const notesBlock = inv?.notes

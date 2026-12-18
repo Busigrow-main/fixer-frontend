@@ -97,11 +97,11 @@ describe("customer-booking helpers", () => {
     it("shows the recalculated total after an admin changes the service price", () => {
       const summary = buildCustomerPricingSummary({
         estimatedAmount: 499,
-        invoiceData: { serviceTotal: 700, partsTotal: 0, totalAmount: 826 },
+        invoiceData: { serviceTotal: 700, partsTotal: 0, totalAmount: 700 },
       });
 
       expect(summary.displayLabel).toBe("Current total");
-      expect(getCustomerDisplayAmount(summary)).toBe(826);
+      expect(getCustomerDisplayAmount(summary)).toBe(700);
     });
 
     it("marks unpaid incomplete bookings as estimated even without estimate field", () => {

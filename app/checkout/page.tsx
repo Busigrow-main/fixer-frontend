@@ -8,7 +8,25 @@ import ShopNavbar from "@/app/components/shop/ShopNavbar";
 import { useAuth } from "@/app/context/AuthContext";
 import { API_URL } from "@/app/config";
 
-type Quote = { serviceable: boolean; itemsSubtotal: number; installationCharge: number; deliveryCharge: number; discount: number; total: number; issues: string[]; coupons?: { code: string; title: string }[] };
+type Quote = {
+  serviceable: boolean;
+  itemsSubtotal: number;
+  installationCharge: number;
+  deliveryCharge: number;
+  discount: number;
+  total: number;
+  issues: string[];
+  coupons?: { code: string; title: string }[];
+  taxBreakdown?: {
+    taxableValue: number;
+    taxAmount: number;
+    cgstAmount: number;
+    sgstAmount: number;
+    igstAmount: number;
+    taxConfigurationComplete: boolean;
+    taxConfigurationIssues: string[];
+  };
+};
 type Cart = { items?: { itemId: string; name: string; quantity: number; image?: string | null; unitPrice?: number; installationCharge?: number; productType?: string; sku?: string; slug?: string }[] };
 type Contact = { name: string; phone: string; email: string; address: string; notes: string };
 const money = (value: number) => `₹${Number(value || 0).toLocaleString("en-IN")}`;
@@ -118,12 +136,21 @@ export default function CheckoutPage() {
           ))}
         </ul>
         <div className="mt-4 space-y-3 border-b border-zinc-100 pb-4 text-sm text-zinc-600"><Row label="Items total" value={quote ? money(quote.itemsSubtotal) : "Enter pincode"} /><Row label="Installation" value={quote ? (quote.installationCharge ? money(quote.installationCharge) : "—") : "—"} /><Row label="Delivery" value={quote ? (quote.deliveryCharge ? money(quote.deliveryCharge) : quote.serviceable ? "Free" : "Unavailable") : "Check pincode"} />{quote?.discount ? <Row label="Discount" value={`−${money(quote.discount)}`} positive /> : null}</div>
+        <p className="mt-3 text-xs text-zinc-500">Price inclusive of GST. The total shown is the final amount payable.</p>
+        {quote?.taxBreakdown && <div className="mt-2 space-y-1.5 rounded-xl bg-zinc-50 p-3 text-xs text-zinc-600">
+          <Row label="Taxable value" value={money(quote.taxBreakdown.taxableValue)} />
+          {quote.taxBreakdown.igstAmount > 0 ? <Row label="IGST included" value={money(quote.taxBreakdown.igstAmount)} /> : <>
+            {quote.taxBreakdown.cgstAmount > 0 && <Row label="CGST included" value={money(quote.taxBreakdown.cgstAmount)} />}
+            {quote.taxBreakdown.sgstAmount > 0 && <Row label="SGST included" value={money(quote.taxBreakdown.sgstAmount)} />}
+          </>}
+          {!quote.taxBreakdown.taxConfigurationComplete && <p className="pt-1 text-amber-700">GST details need verified rate or HSN/SAC settings for some lines. Your total will not increase by GST.</p>}
+        </div>}
         <div className="mt-4 flex justify-between gap-3 text-[17px] font-semibold text-zinc-950"><span>Total</span><span>{quoteLoading ? <LoaderCircle className="h-5 w-5 animate-spin" /> : quote ? money(quote.total) : "—"}</span></div>
         {quote?.issues?.length ? <ul className="mt-3 space-y-1 rounded-lg bg-red-50 p-3 text-xs text-red-700">{quote.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul> : null}
         {quote && !quote.serviceable && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">Delivery is not available for this pincode. Change it to continue.</p>}
         <button type="submit" disabled={submitting || !canPlace} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-white shadow-md disabled:cursor-not-allowed disabled:opacity-45">{submitting ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Placing order…</> : <>Place order <ArrowRight className="h-4 w-4" /></>}</button>
         {!canPlace && placeDisabledWhy && <p className="mt-2 hidden text-center text-xs text-zinc-500 md:block">{placeDisabledWhy}</p>}
-        <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-zinc-500 md:hidden"><ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> Your order total is validated by Fixxer.</p>
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-[11px] text-zinc-500 md:hidden"><ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> Pay the displayed total; GST is included.</p>
         <p className="mt-3 hidden items-center justify-center gap-1.5 text-[11px] text-zinc-500 md:flex"><ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> Cash on delivery · pay when it arrives</p>
       </aside>
     </form>}

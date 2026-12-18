@@ -13,6 +13,7 @@ import FilterBar from "./FilterBar";
 import FitmentBanner from "./FitmentBanner";
 import ProductGrid from "./ProductGrid";
 import ServicePromoBanner from "./ServicePromoBanner";
+import ShopPartHelpSection from "./ShopPartHelpSection";
 import type { SparePart } from "./ProductGrid";
 import { getSparePartCatalog } from "@/app/lib/catalog-api";
 import type { SparePartCatalogItem } from "@/app/lib/catalog-api";
@@ -651,6 +652,8 @@ export default function SparePartsPage({
           image={technicianImage.src}
           onBook={() => openBooking()}
         />
+
+        <ShopPartHelpSection />
       </main>
 
       {/* Phone filter sheet */}

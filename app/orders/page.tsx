@@ -72,18 +72,53 @@ export default function OrdersPage() {
   useEffect(() => {
     if (authLoading) return;
     if (!token) { router.replace(`/login?redirect=${encodeURIComponent("/orders")}`); return; }
-    const controller = new AbortController();
-    fetch(`${API_URL}/user/part-orders`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: controller.signal })
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({}));
-        if (response.status === 401) { router.replace(`/login?redirect=${encodeURIComponent("/orders")}`); return []; }
-        if (!response.ok) throw new Error(body.message || "Could not load your orders.");
-        return responseOrders(body);
+    let controller = new AbortController();
+    const loadOrders = () => {
+      controller.abort();
+      controller = new AbortController();
+      const requestController = controller;
+      fetch(`${API_URL}/user/part-orders`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+        signal: requestController.signal,
       })
-      .then((data) => { if (!controller.signal.aborted) setOrders(data); })
-      .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not load your orders."); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
+        .then(async (response) => {
+          const body = await response.json().catch(() => ({}));
+          if (response.status === 401) {
+            router.replace(`/login?redirect=${encodeURIComponent("/orders")}`);
+            return [];
+          }
+          if (!response.ok) throw new Error(body.message || "Could not load your orders.");
+          return responseOrders(body);
+        })
+        .then((data) => {
+          if (!requestController.signal.aborted) {
+            setOrders(data);
+            setError("");
+          }
+        })
+        .catch((cause) => {
+          if (!requestController.signal.aborted) {
+            setError(cause instanceof Error ? cause.message : "Could not load your orders.");
+          }
+        })
+        .finally(() => {
+          if (!requestController.signal.aborted) setLoading(false);
+        });
+    };
+    const refreshWhenActive = () => {
+      if (document.visibilityState === "visible") loadOrders();
+    };
+    loadOrders();
+    const refreshTimer = window.setInterval(refreshWhenActive, 30_000);
+    window.addEventListener("focus", refreshWhenActive);
+    document.addEventListener("visibilitychange", refreshWhenActive);
+    return () => {
+      controller.abort();
+      window.clearInterval(refreshTimer);
+      window.removeEventListener("focus", refreshWhenActive);
+      document.removeEventListener("visibilitychange", refreshWhenActive);
+    };
   }, [authLoading, token, router]);
 
   useEffect(() => {

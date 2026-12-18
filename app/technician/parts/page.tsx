@@ -43,7 +43,7 @@ export default function TechnicianPartsPage() {
   const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({});
   const [serialNumber, setSerialNumber] = useState("");
   const [warrantyMonths, setWarrantyMonths] = useState(0);
-  const [selfForm, setSelfForm] = useState({ partName: "", cost: "", quantity: "1", vendor: "", warrantyInfo: "", serialNumber: "", warrantyMonths: "" });
+  const [selfForm, setSelfForm] = useState({ partName: "", cost: "", quantity: "1", vendor: "", warrantyInfo: "", serialNumber: "", warrantyMonths: "", gstRatePercent: "", hsnCode: "" });
   const [pendingKeys, setPendingKeys] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [partsLoading, setPartsLoading] = useState(false);
@@ -221,13 +221,15 @@ export default function TechnicianPartsPage() {
         partName: selfForm.partName.trim(),
         cost: Number(selfForm.cost),
         quantity: Number(selfForm.quantity),
+        ...(selfForm.gstRatePercent !== "" ? { gstRatePercent: Number(selfForm.gstRatePercent) } : {}),
+        ...(selfForm.hsnCode.trim() ? { hsnCode: selfForm.hsnCode.trim().toUpperCase() } : {}),
         ...(selfForm.vendor ? { vendor: selfForm.vendor } : {}),
         ...(selfForm.warrantyInfo ? { warrantyInfo: selfForm.warrantyInfo } : {}),
         ...(selfForm.serialNumber ? { serialNumber: selfForm.serialNumber.trim() } : {}),
         ...(months ? { warrantyMonths: months } : {}),
       });
       setMessage("Technician-sourced part added.");
-      setSelfForm({ partName: "", cost: "", quantity: "1", vendor: "", warrantyInfo: "", serialNumber: "", warrantyMonths: "" });
+      setSelfForm({ partName: "", cost: "", quantity: "1", vendor: "", warrantyInfo: "", serialNumber: "", warrantyMonths: "", gstRatePercent: "", hsnCode: "" });
       await refreshJob();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Could not add the self-sourced part.");
@@ -318,13 +320,16 @@ export default function TechnicianPartsPage() {
       <h2 className="tech-section-title">Log a technician-sourced part</h2><p className="tech-muted">This separate workflow records a technician-supplied part. It does not reserve or change Fixxer inventory.</p>
       <div className="tech-form-grid">
         <label className="tech-field">Part name<input required value={selfForm.partName} onChange={(event) => setSelfForm({ ...selfForm, partName: event.target.value })} /></label>
-        <label className="tech-field">Cost (₹)<input type="number" required min="0" step="0.01" value={selfForm.cost} onChange={(event) => setSelfForm({ ...selfForm, cost: event.target.value })} /></label>
+        <label className="tech-field">Customer-billed amount (₹)<input type="number" required min="0" step="0.01" value={selfForm.cost} onChange={(event) => setSelfForm({ ...selfForm, cost: event.target.value })} /></label>
         <label className="tech-field">Quantity<input type="number" min="1" step="1" value={selfForm.quantity} onChange={(event) => setSelfForm({ ...selfForm, quantity: event.target.value })} /></label>
         <label className="tech-field">Vendor<input value={selfForm.vendor} onChange={(event) => setSelfForm({ ...selfForm, vendor: event.target.value })} /></label>
         <label className="tech-field">Warranty info<input value={selfForm.warrantyInfo} onChange={(event) => setSelfForm({ ...selfForm, warrantyInfo: event.target.value })} /></label>
         <label className="tech-field">Serial for warranty<input value={selfForm.serialNumber} onChange={(event) => setSelfForm({ ...selfForm, serialNumber: event.target.value })} /></label>
         <label className="tech-field">Warranty months (max 12)<input type="number" min="0" max="12" value={selfForm.warrantyMonths} onChange={(event) => setSelfForm({ ...selfForm, warrantyMonths: event.target.value })} /></label>
+        <label className="tech-field">Verified GST rate (%)<input type="number" min="0" max="100" step="0.01" value={selfForm.gstRatePercent} onChange={(event) => setSelfForm({ ...selfForm, gstRatePercent: event.target.value })} /></label>
+        <label className="tech-field">Verified HSN code<input value={selfForm.hsnCode} onChange={(event) => setSelfForm({ ...selfForm, hsnCode: event.target.value })} /></label>
       </div>
+      <p className="tech-muted">Leave tax details blank if they are not verified. The invoice keeps the customer-billed amount and flags missing tax configuration.</p>
       <button className="tech-button" disabled={!editable || !visitId || busy}>Add technician-sourced part</button>
     </form>
   </div>;

@@ -190,7 +190,7 @@ export function ACProductCard({
           </div>
 
           <p className="mt-0.5 text-[9px] font-semibold text-slate-400">
-            Final availability and installation details confirmed by Fixxer.
+            Price inclusive of GST. Availability and installation confirmed by Fixxer.
           </p>
         </div>
 
