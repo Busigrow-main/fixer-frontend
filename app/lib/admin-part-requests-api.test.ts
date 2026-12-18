@@ -48,9 +48,7 @@ describe("admin technician part request API", () => {
     await listAdminPartQuarantine("admin-token", { page: 1, limit: 10 });
 
     const calls = fetchMock.mock.calls as Array<[string, RequestInit]>;
-    expect(calls[0][0]).toMatch(
-      /\/api\/v1\/admin\/part-requests\?page=2&limit=10&status=PENDING$/,
-    );
+    expect(calls[0][0]).toMatch(/\/api\/v1\/admin\/part-requests\?page=2&limit=10&status=PENDING$/);
     expect(calls[1][0]).toMatch(/\/api\/v1\/admin\/part-requests\/request-1\/approve$/);
     expect(calls[2][0]).toMatch(/\/api\/v1\/admin\/part-requests\/request-2\/deny$/);
     expect(JSON.parse(String(calls[2][1].body))).toEqual({ reason: "No matching stock" });

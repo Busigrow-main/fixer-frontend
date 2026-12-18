@@ -114,7 +114,7 @@ function AdminErpContent() {
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [dailyClose, setDailyClose] = useState<DailyClose | null>(null);
   const [selectedId, setSelectedId] = useState(bookingFromUrl);
-  const [booking, setBooking] = useState<WorklistRow & { changeHistory?: ChangeEntry[] } | null>(
+  const [booking, setBooking] = useState<(WorklistRow & { changeHistory?: ChangeEntry[] }) | null>(
     null,
   );
   const [promises, setPromises] = useState<CasePromise[]>([]);
@@ -151,9 +151,7 @@ function AdminErpContent() {
       }
       setMessage("");
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Could not load ERP worklist.",
-      );
+      setMessage(error instanceof Error ? error.message : "Could not load ERP worklist.");
     } finally {
       setLoading(false);
     }
@@ -224,9 +222,7 @@ function AdminErpContent() {
     void Promise.resolve().then(() => loadCase(bookingFromUrl));
   }, [bookingFromUrl, loadCase]);
 
-  const history = Array.isArray(booking?.changeHistory)
-    ? [...booking.changeHistory].reverse()
-    : [];
+  const history = Array.isArray(booking?.changeHistory) ? [...booking.changeHistory].reverse() : [];
 
   return (
     <div>
@@ -279,9 +275,7 @@ function AdminErpContent() {
           <div className="admin-metric-label">
             Close stock open{dailyClose?.date ? ` (${dailyClose.date})` : ""}
           </div>
-          <div className="admin-metric-value">
-            {dailyClose?.counts?.stockNotReturned ?? "—"}
-          </div>
+          <div className="admin-metric-value">{dailyClose?.counts?.stockNotReturned ?? "—"}</div>
         </div>
         <div className="admin-card admin-metric-card">
           <div className="admin-metric-label">Close unsettled earnings</div>
@@ -359,9 +353,7 @@ function AdminErpContent() {
           marginTop: 16,
         }}
       >
-        <span style={{ fontSize: 13, color: "var(--admin-text-dim)" }}>
-          {total} open cases
-        </span>
+        <span style={{ fontSize: 13, color: "var(--admin-text-dim)" }}>{total} open cases</span>
         <div style={{ display: "flex", gap: 8 }}>
           <button
             type="button"
@@ -464,8 +456,7 @@ function AdminErpContent() {
                 <p style={{ fontSize: 13, lineHeight: 1.6 }}>
                   Branch active jobs: <strong>{readiness?.activeJobs ?? "—"}</strong>
                   <br />
-                  Branch pending promises:{" "}
-                  <strong>{readiness?.pendingPromises ?? "—"}</strong>
+                  Branch pending promises: <strong>{readiness?.pendingPromises ?? "—"}</strong>
                 </p>
                 {caseReadiness?.blockers?.length ? (
                   <ul style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: 13 }}>
@@ -548,11 +539,7 @@ function AdminErpContent() {
                       <tbody>
                         {history.map((entry, index) => (
                           <tr key={`${entry.at}-${entry.field}-${index}`}>
-                            <td>
-                              {entry.at
-                                ? new Date(entry.at).toLocaleString("en-IN")
-                                : "—"}
-                            </td>
+                            <td>{entry.at ? new Date(entry.at).toLocaleString("en-IN") : "—"}</td>
                             <td>{entry.field || "—"}</td>
                             <td>
                               <code style={{ fontSize: 11 }}>

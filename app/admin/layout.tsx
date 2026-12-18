@@ -102,11 +102,7 @@ const NAV_ITEMS = NAV_SECTIONS.flatMap((section) => section.items);
 
 type Theme = "light" | "dark";
 
-export default function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, token, loading, logout } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
@@ -128,16 +124,12 @@ export default function AdminLayout({
    */
   useEffect(() => {
     try {
-      const savedTheme = window.localStorage.getItem(
-        "fixxer-admin-theme"
-      ) as Theme | null;
+      const savedTheme = window.localStorage.getItem("fixxer-admin-theme") as Theme | null;
 
       if (savedTheme === "dark" || savedTheme === "light") {
         setTheme(savedTheme);
       } else {
-        const prefersDark = window.matchMedia(
-          "(prefers-color-scheme: dark)"
-        ).matches;
+        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
 
         setTheme(prefersDark ? "dark" : "light");
       }
@@ -231,15 +223,10 @@ export default function AdminLayout({
     return !longerMatch;
   };
 
-  const activeNavItem = NAV_ITEMS.find((item) =>
-    isActive(item.href, item.exact)
-  );
+  const activeNavItem = NAV_ITEMS.find((item) => isActive(item.href, item.exact));
 
   return (
-    <div
-      className={`admin-shell admin-theme-${theme}`}
-      data-theme={theme}
-    >
+    <div className={`admin-shell admin-theme-${theme}`} data-theme={theme}>
       {/* Mobile overlay */}
       {sidebarOpen && (
         <div
@@ -250,12 +237,14 @@ export default function AdminLayout({
       )}
 
       {/* Sidebar */}
-      <aside
-        className={`admin-sidebar ${sidebarOpen ? "open" : ""}`}
-        aria-label="Admin navigation"
-      >
+      <aside className={`admin-sidebar ${sidebarOpen ? "open" : ""}`} aria-label="Admin navigation">
         <div className="admin-sidebar-brand">
-          <h1><FixxerLogo wordClassName="text-[var(--admin-text)]" accentClassName="text-[var(--admin-accent)]" /></h1>
+          <h1>
+            <FixxerLogo
+              wordClassName="text-[var(--admin-text)]"
+              accentClassName="text-[var(--admin-accent)]"
+            />
+          </h1>
           <p>Admin Console</p>
         </div>
 
@@ -267,14 +256,10 @@ export default function AdminLayout({
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`admin-nav-item ${
-                    isActive(item.href, item.exact) ? "active" : ""
-                  }`}
+                  className={`admin-nav-item ${isActive(item.href, item.exact) ? "active" : ""}`}
                   onClick={() => setSidebarOpen(false)}
                 >
-                  <span className="material-symbols-outlined">
-                    {item.icon}
-                  </span>
+                  <span className="material-symbols-outlined">{item.icon}</span>
                   <span>{item.label}</span>
                 </Link>
               ))}
@@ -288,12 +273,8 @@ export default function AdminLayout({
             type="button"
             className="admin-theme-toggle"
             onClick={toggleTheme}
-            aria-label={`Switch to ${
-              theme === "dark" ? "light" : "dark"
-            } mode`}
-            title={`Switch to ${
-              theme === "dark" ? "light" : "dark"
-            } mode`}
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+            title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
           >
             <span className="admin-theme-toggle-icon">
               <span className="material-symbols-outlined">
@@ -305,17 +286,11 @@ export default function AdminLayout({
               {theme === "dark" ? "Light mode" : "Dark mode"}
             </span>
 
-            <span className="admin-theme-toggle-status">
-              {theme === "dark" ? "ON" : "OFF"}
-            </span>
+            <span className="admin-theme-toggle-status">{theme === "dark" ? "ON" : "OFF"}</span>
           </button>
 
           {/* Logout */}
-          <button
-            type="button"
-            className="admin-nav-item admin-logout-button"
-            onClick={logout}
-          >
+          <button type="button" className="admin-nav-item admin-logout-button" onClick={logout}>
             <span className="material-symbols-outlined">logout</span>
             <span>Logout</span>
           </button>
@@ -338,9 +313,7 @@ export default function AdminLayout({
             </button>
 
             <div className="admin-header-page">
-              <span className="admin-header-title">
-                {activeNavItem?.label || "Admin"}
-              </span>
+              <span className="admin-header-title">{activeNavItem?.label || "Admin"}</span>
 
               <span className="admin-header-dot" />
             </div>
@@ -352,12 +325,8 @@ export default function AdminLayout({
               type="button"
               className="admin-header-theme"
               onClick={toggleTheme}
-              aria-label={`Switch to ${
-                theme === "dark" ? "light" : "dark"
-              } mode`}
-              title={`Switch to ${
-                theme === "dark" ? "light" : "dark"
-              } mode`}
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+              title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
             >
               <span className="material-symbols-outlined">
                 {theme === "dark" ? "light_mode" : "dark_mode"}
@@ -370,9 +339,7 @@ export default function AdminLayout({
 
             {/* User */}
             <div className="admin-user-info">
-              <span className="admin-user-name">
-                {user.fullName || user.phone}
-              </span>
+              <span className="admin-user-name">{user.fullName || user.phone}</span>
 
               <div className="admin-user-avatar">
                 {(user.fullName || user.phone || "A")[0].toUpperCase()}

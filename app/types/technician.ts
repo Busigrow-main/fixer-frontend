@@ -137,28 +137,54 @@ export interface PartInventoryTransaction {
   type: "RESERVE" | "RELEASE" | "ISSUE" | "CONSUME" | "RETURN";
   quantity: number;
   returnCondition?: "UNUSED" | "DEFECTIVE" | null;
-  partRequest?: { id: Identifier; status?: TechnicianPartRequestStatus; requestedQuantity?: number; approvedQuantity?: number } | null;
-  sparePart: { id: Identifier; name?: string; sku?: string; partNumber?: string; partCategory?: string; price?: number } | null;
-  booking: { id: Identifier; status?: string; serviceId?: { name?: string } | Identifier; createdAt?: string } | null;
+  partRequest?: {
+    id: Identifier;
+    status?: TechnicianPartRequestStatus;
+    requestedQuantity?: number;
+    approvedQuantity?: number;
+  } | null;
+  sparePart: {
+    id: Identifier;
+    name?: string;
+    sku?: string;
+    partNumber?: string;
+    partCategory?: string;
+    price?: number;
+  } | null;
+  booking: {
+    id: Identifier;
+    status?: string;
+    serviceId?: { name?: string } | Identifier;
+    createdAt?: string;
+  } | null;
   visit: { id: Identifier; status?: string; visitOrder?: number; scheduledDate?: string } | null;
-  relatedIssue: { id: Identifier; type?: "ISSUE" | "RETURN"; quantity?: number; createdAt?: string } | null;
+  relatedIssue: {
+    id: Identifier;
+    type?: "ISSUE" | "RETURN";
+    quantity?: number;
+    createdAt?: string;
+  } | null;
   timestamp: string;
 }
 
 export type TechnicianPartRequestStatus =
-  | "PENDING"
-  | "APPROVED"
-  | "PARTIALLY_ISSUED"
-  | "ISSUED"
-  | "FULFILLED"
-  | "DENIED"
-  | "CANCELLED";
+  "PENDING" | "APPROVED" | "PARTIALLY_ISSUED" | "ISSUED" | "FULFILLED" | "DENIED" | "CANCELLED";
 
 export interface TechnicianPartRequest {
   _id: Identifier;
   technicianId: Identifier | { _id: Identifier; name?: string; phone?: string };
-  bookingId: Identifier | { _id: Identifier; status?: string; createdAt?: string; contactPhone?: string; serviceType?: string; productDetails?: TechnicianJob["productDetails"] };
-  visitId: Identifier | { _id: Identifier; visitOrder?: number; status?: string; scheduledDate?: string };
+  bookingId:
+    | Identifier
+    | {
+        _id: Identifier;
+        status?: string;
+        createdAt?: string;
+        contactPhone?: string;
+        serviceType?: string;
+        productDetails?: TechnicianJob["productDetails"];
+      };
+  visitId:
+    Identifier | { _id: Identifier; visitOrder?: number; status?: string; scheduledDate?: string };
   sparePartId: Identifier | InventoryPart;
   requestedQuantity: number;
   approvedQuantity: number;
@@ -173,7 +199,14 @@ export interface TechnicianPartRequest {
   handoverConfirmedAt?: string;
   createdAt?: string;
   reviewedAt?: string;
-  events: Array<{ action: string; quantity?: number; actorRole: "ADMIN" | "TECHNICIAN"; actorId: Identifier; reason?: string; occurredAt: string }>;
+  events: Array<{
+    action: string;
+    quantity?: number;
+    actorRole: "ADMIN" | "TECHNICIAN";
+    actorId: Identifier;
+    reason?: string;
+    occurredAt: string;
+  }>;
 }
 
 export interface TechnicianOtpResponse {

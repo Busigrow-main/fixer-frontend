@@ -23,12 +23,7 @@ import type {
 
 const PAGE_SIZE = 20;
 type ReviewAction = "APPROVE" | "DENY" | "CANCEL";
-type StockAction =
-  | "ISSUE"
-  | "HANDOVER"
-  | "CONSUME"
-  | "RETURN_UNUSED"
-  | "RETURN_DEFECTIVE";
+type StockAction = "ISSUE" | "HANDOVER" | "CONSUME" | "RETURN_UNUSED" | "RETURN_DEFECTIVE";
 
 function refId(value: string | { _id: string }): string {
   return typeof value === "string" ? value : value._id;
@@ -43,23 +38,17 @@ function dateLabel(value?: string): string {
 }
 
 function partName(request: TechnicianPartRequest): string {
-  return typeof request.sparePartId === "string"
-    ? request.sparePartId
-    : request.sparePartId.name;
+  return typeof request.sparePartId === "string" ? request.sparePartId : request.sparePartId.name;
 }
 
 function technicianLabel(request: TechnicianPartRequest): string {
   return typeof request.technicianId === "string"
     ? request.technicianId
-    : request.technicianId.name ||
-        request.technicianId.phone ||
-        request.technicianId._id;
+    : request.technicianId.name || request.technicianId.phone || request.technicianId._id;
 }
 
 function bookingLabel(request: TechnicianPartRequest): string {
-  return typeof request.bookingId === "string"
-    ? request.bookingId
-    : request.bookingId._id;
+  return typeof request.bookingId === "string" ? request.bookingId : request.bookingId._id;
 }
 
 function createIdempotencyKey() {
@@ -85,9 +74,7 @@ function outstandingIssued(request: TechnicianPartRequest) {
 
 export default function AdminPartRequestsPage() {
   const { token } = useAuth();
-  const [status, setStatus] = useState<TechnicianPartRequestStatus | "ALL">(
-    "PENDING",
-  );
+  const [status, setStatus] = useState<TechnicianPartRequestStatus | "ALL">("PENDING");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<TechnicianPartRequest[]>([]);
   const [total, setTotal] = useState(0);
@@ -129,11 +116,7 @@ export default function AdminPartRequestsPage() {
       setTotalPages(Math.max(1, response.totalPages));
       setQuarantine(bucket.data || []);
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not load technician part requests.",
-      );
+      setError(cause instanceof Error ? cause.message : "Could not load technician part requests.");
     } finally {
       setLoading(false);
     }
@@ -178,19 +161,13 @@ export default function AdminPartRequestsPage() {
         setNotice("Part request denied.");
       } else {
         await cancelAdminPartRequest(token, confirm.request._id, reason.trim());
-        setNotice(
-          "Part request cancelled; unissued reserved stock was released.",
-        );
+        setNotice("Part request cancelled; unissued reserved stock was released.");
       }
       setConfirm(null);
       setReason("");
       await load();
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Could not update this part request.",
-      );
+      setError(cause instanceof Error ? cause.message : "Could not update this part request.");
     } finally {
       setBusy(false);
     }
@@ -231,9 +208,7 @@ export default function AdminPartRequestsPage() {
           idempotencyKey,
           rev: Number((stock.request as { rev?: number }).rev) || 0,
         });
-        setNotice(
-          `Storekeeper handover issued ${amount} unit(s) of ${partName(stock.request)}.`,
-        );
+        setNotice(`Storekeeper handover issued ${amount} unit(s) of ${partName(stock.request)}.`);
       } else if (stock.action === "CONSUME") {
         await consumeAdminPartRequest(token, stock.request._id, {
           quantity: amount,
@@ -244,11 +219,8 @@ export default function AdminPartRequestsPage() {
         await returnAdminPartRequest(token, stock.request._id, {
           quantity: amount,
           idempotencyKey,
-          condition:
-            stock.action === "RETURN_UNUSED" ? "UNUSED" : "DEFECTIVE",
-          ...(stock.action === "RETURN_DEFECTIVE"
-            ? { reason: reason.trim() }
-            : {}),
+          condition: stock.action === "RETURN_UNUSED" ? "UNUSED" : "DEFECTIVE",
+          ...(stock.action === "RETURN_DEFECTIVE" ? { reason: reason.trim() } : {}),
         });
         setNotice(
           stock.action === "RETURN_UNUSED"
@@ -330,14 +302,11 @@ export default function AdminPartRequestsPage() {
             Technician Part Requests
           </h2>
           <p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginTop: 5 }}>
-            Approve reserves stock. For staff jobs, issue / use / return here —
-            the admin panel stands in for the technician app.
+            Approve reserves stock. For staff jobs, issue / use / return here — the admin panel
+            stands in for the technician app.
           </p>
         </div>
-        <Link
-          className="admin-btn admin-btn-secondary admin-btn-sm"
-          href="/admin/spare-parts"
-        >
+        <Link className="admin-btn admin-btn-secondary admin-btn-sm" href="/admin/spare-parts">
           Spare parts inventory
         </Link>
       </header>
@@ -368,9 +337,7 @@ export default function AdminPartRequestsPage() {
         >
           <div>
             <h3 style={{ fontSize: 16, fontWeight: 750 }}>Request queue</h3>
-            <small style={{ color: "var(--admin-text-dim)" }}>
-              {total} request(s)
-            </small>
+            <small style={{ color: "var(--admin-text-dim)" }}>{total} request(s)</small>
           </div>
           <div className="admin-inline-actions">
             <label className="admin-label" htmlFor="part-request-status">
@@ -381,9 +348,7 @@ export default function AdminPartRequestsPage() {
               className="admin-input"
               value={status}
               onChange={(event) =>
-                selectStatus(
-                  event.target.value as TechnicianPartRequestStatus | "ALL",
-                )
+                selectStatus(event.target.value as TechnicianPartRequestStatus | "ALL")
               }
             >
               <option value="PENDING">Pending</option>
@@ -448,22 +413,14 @@ export default function AdminPartRequestsPage() {
               </thead>
               <tbody>
                 {data.map((request) => {
-                  const booking =
-                    typeof request.bookingId === "string"
-                      ? null
-                      : request.bookingId;
-                  const visit =
-                    typeof request.visitId === "string" ? null : request.visitId;
-                  const part =
-                    typeof request.sparePartId === "string"
-                      ? null
-                      : request.sparePartId;
+                  const booking = typeof request.bookingId === "string" ? null : request.bookingId;
+                  const visit = typeof request.visitId === "string" ? null : request.visitId;
+                  const part = typeof request.sparePartId === "string" ? null : request.sparePartId;
                   const toIssue = remainingToIssue(request);
                   const outstanding = outstandingIssued(request);
                   const canCancel =
-                    ["APPROVED", "PARTIALLY_ISSUED", "ISSUED"].includes(
-                      request.status,
-                    ) && outstanding === 0;
+                    ["APPROVED", "PARTIALLY_ISSUED", "ISSUED"].includes(request.status) &&
+                    outstanding === 0;
                   return (
                     <tr key={request._id}>
                       <td>{dateLabel(request.createdAt)}</td>
@@ -491,9 +448,7 @@ export default function AdminPartRequestsPage() {
                         </small>
                       </td>
                       <td>
-                        <Link
-                          href={`/admin/bookings/${encodeURIComponent(bookingLabel(request))}`}
-                        >
+                        <Link href={`/admin/bookings/${encodeURIComponent(bookingLabel(request))}`}>
                           {booking?.serviceType ||
                             booking?.status ||
                             bookingLabel(request).slice(-8)}
@@ -510,8 +465,7 @@ export default function AdminPartRequestsPage() {
                       <td>
                         <small>
                           Requested {request.requestedQuantity} · Approved{" "}
-                          {request.approvedQuantity} · Issued{" "}
-                          {request.issuedQuantity}
+                          {request.approvedQuantity} · Issued {request.issuedQuantity}
                         </small>
                         <small
                           style={{
@@ -519,9 +473,8 @@ export default function AdminPartRequestsPage() {
                             color: "var(--admin-text-muted)",
                           }}
                         >
-                          Used {request.consumedQuantity} · Unused{" "}
-                          {request.unusedReturnedQuantity} · Defective{" "}
-                          {request.defectiveReturnedQuantity}
+                          Used {request.consumedQuantity} · Unused {request.unusedReturnedQuantity}{" "}
+                          · Defective {request.defectiveReturnedQuantity}
                         </small>
                       </td>
                       <td>
@@ -547,9 +500,7 @@ export default function AdminPartRequestsPage() {
                               <button
                                 className="admin-btn admin-btn-primary admin-btn-sm"
                                 disabled={busy}
-                                onClick={() =>
-                                  setConfirm({ request, action: "APPROVE" })
-                                }
+                                onClick={() => setConfirm({ request, action: "APPROVE" })}
                               >
                                 Approve
                               </button>
@@ -595,18 +546,14 @@ export default function AdminPartRequestsPage() {
                               <button
                                 className="admin-btn admin-btn-secondary admin-btn-sm"
                                 disabled={busy}
-                                onClick={() =>
-                                  openStock(request, "RETURN_UNUSED")
-                                }
+                                onClick={() => openStock(request, "RETURN_UNUSED")}
                               >
                                 Return unused
                               </button>
                               <button
                                 className="admin-btn admin-btn-danger admin-btn-sm"
                                 disabled={busy}
-                                onClick={() =>
-                                  openStock(request, "RETURN_DEFECTIVE")
-                                }
+                                onClick={() => openStock(request, "RETURN_DEFECTIVE")}
                               >
                                 Quarantine
                               </button>
@@ -624,12 +571,10 @@ export default function AdminPartRequestsPage() {
                               Cancel / release
                             </button>
                           )}
-                          {["APPROVED", "PARTIALLY_ISSUED", "ISSUED"].includes(
-                            request.status,
-                          ) && outstanding > 0 ? (
+                          {["APPROVED", "PARTIALLY_ISSUED", "ISSUED"].includes(request.status) &&
+                          outstanding > 0 ? (
                             <small style={{ color: "var(--admin-text-muted)" }}>
-                              Resolve {outstanding} issued unit(s) before
-                              cancelling.
+                              Resolve {outstanding} issued unit(s) before cancelling.
                             </small>
                           ) : null}
                         </div>
@@ -670,16 +615,12 @@ export default function AdminPartRequestsPage() {
       </section>
 
       <section className="admin-card" style={{ padding: 16 }}>
-        <h3 style={{ fontSize: 16, fontWeight: 750, marginBottom: 8 }}>
-          Quarantine bucket
-        </h3>
+        <h3 style={{ fontSize: 16, fontWeight: 750, marginBottom: 8 }}>Quarantine bucket</h3>
         <p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginBottom: 12 }}>
           Defective returns stay here — not saleable until disposition.
         </p>
         {quarantine.length === 0 ? (
-          <p style={{ fontSize: 13, color: "var(--admin-text-muted)" }}>
-            No quarantined stock.
-          </p>
+          <p style={{ fontSize: 13, color: "var(--admin-text-muted)" }}>No quarantined stock.</p>
         ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
@@ -719,9 +660,7 @@ export default function AdminPartRequestsPage() {
         }
         busy={busy}
         destructive={confirm?.action !== "APPROVE"}
-        confirmDisabled={Boolean(
-          needsReason && confirm && !reason.trim(),
-        )}
+        confirmDisabled={Boolean(needsReason && confirm && !reason.trim())}
         onCancel={() => !busy && setConfirm(null)}
         onConfirm={() => void runReview()}
       >
@@ -758,9 +697,7 @@ export default function AdminPartRequestsPage() {
         }
         busy={busy}
         destructive={stock?.action === "RETURN_DEFECTIVE"}
-        confirmDisabled={Boolean(
-          stock?.action === "RETURN_DEFECTIVE" && !reason.trim(),
-        )}
+        confirmDisabled={Boolean(stock?.action === "RETURN_DEFECTIVE" && !reason.trim())}
         onCancel={() => !busy && setStock(null)}
         onConfirm={() => void runStock()}
       >
