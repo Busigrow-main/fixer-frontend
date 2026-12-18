@@ -54,6 +54,17 @@ type DailyClose = {
   };
 };
 
+type ShadowPayRun = {
+  date?: string;
+  totals?: {
+    technicians?: number;
+    minutesWorked?: number;
+    total?: number;
+    earningCount?: number;
+  };
+  note?: string;
+};
+
 type CaseReadiness = {
   ready?: boolean;
   blockers?: string[];
@@ -113,6 +124,7 @@ function AdminErpContent() {
   const [page, setPage] = useState(1);
   const [readiness, setReadiness] = useState<Readiness | null>(null);
   const [dailyClose, setDailyClose] = useState<DailyClose | null>(null);
+  const [payRun, setPayRun] = useState<ShadowPayRun | null>(null);
   const [selectedId, setSelectedId] = useState(bookingFromUrl);
   const [booking, setBooking] = useState<(WorklistRow & { changeHistory?: ChangeEntry[] }) | null>(
     null,
@@ -128,7 +140,7 @@ function AdminErpContent() {
     setLoading(true);
     try {
       const params = new URLSearchParams({ page: String(page), limit: "50" });
-      const [listRes, readyRes, closeRes] = await Promise.all([
+      const [listRes, readyRes, closeRes, payRes] = await Promise.all([
         fetch(`${API_URL}/erp/worklist?${params}`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
@@ -136,6 +148,9 @@ function AdminErpContent() {
           headers: { Authorization: `Bearer ${token}` },
         }),
         fetch(`${API_URL}/erp/close`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch(`${API_URL}/admin/people/pay-run-shadow`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
       ]);
@@ -148,6 +163,9 @@ function AdminErpContent() {
       }
       if (closeRes.ok) {
         setDailyClose(await closeRes.json());
+      }
+      if (payRes.ok) {
+        setPayRun(await payRes.json());
       }
       setMessage("");
     } catch (error) {
@@ -281,6 +299,19 @@ function AdminErpContent() {
           <div className="admin-metric-label">Close unsettled earnings</div>
           <div className="admin-metric-value">
             {dailyClose?.counts?.earningsNotInSettlement ?? "—"}
+          </div>
+        </div>
+        <div className="admin-card admin-metric-card">
+          <div className="admin-metric-label">
+            Shadow pay-run techs{payRun?.date ? ` (${payRun.date})` : ""}
+          </div>
+          <div className="admin-metric-value">{payRun?.totals?.technicians ?? "—"}</div>
+          <div className="admin-metric-label" style={{ marginTop: 8 }}>
+            {payRun?.totals?.minutesWorked != null
+              ? `${payRun.totals.minutesWorked} min · ₹${((payRun.totals.total ?? 0) / 100).toFixed(
+                  0,
+                )} earnings`
+              : "No timesheets or day earnings"}
           </div>
         </div>
       </div>
