@@ -1,23 +1,7 @@
 {
-  "app/admin/appliance-mappings/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 6
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 2
-    }
-  },
   "app/admin/bookings/AddPartModal.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
-    },
-    "react-hooks/immutability": {
-      "count": 2
-    }
-  },
-  "app/admin/bookings/ManageVisitsModal.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
     },
     "react-hooks/immutability": {
       "count": 2
@@ -61,14 +45,6 @@
       "count": 1
     }
   },
-  "app/admin/components/StaffSlotModal.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "app/admin/customers/[customerId]/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -90,9 +66,6 @@
     }
   },
   "app/admin/login/page.tsx": {
-    "@next/next/no-html-link-for-pages": {
-      "count": 1
-    },
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     }
@@ -218,16 +191,8 @@
       "count": 1
     }
   },
-  "app/components/SocialProofSection.tsx": {
-    "react/no-unescaped-entities": {
-      "count": 2
-    }
-  },
   "app/components/SparePartsEnquiryForm.tsx": {
     "react-hooks/set-state-in-effect": {
-      "count": 1
-    },
-    "react/no-unescaped-entities": {
       "count": 1
     }
   },
@@ -271,11 +236,6 @@
       "count": 2
     }
   },
-  "app/components/shop/detail/RelatedParts.tsx": {
-    "@next/next/no-html-link-for-pages": {
-      "count": 1
-    }
-  },
   "app/components/shop/detail/SparePartDetail.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -302,11 +262,6 @@
       "count": 1
     }
   },
-  "app/lib/admin-schedule.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
   "app/lib/order-bill.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -330,9 +285,6 @@
       "count": 1
     },
     "react-hooks/set-state-in-effect": {
-      "count": 2
-    },
-    "react/no-unescaped-entities": {
       "count": 2
     }
   },

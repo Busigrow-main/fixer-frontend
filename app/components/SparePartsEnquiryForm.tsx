@@ -78,13 +78,10 @@ export default function SparePartsEnquiryForm({
 
   const normalizedParts = parts ?? availableParts;
 
-  const resolvedAppliance =
-    applianceProduct ?? selectedAppliance ?? null;
+  const resolvedAppliance = applianceProduct ?? selectedAppliance ?? null;
 
   const resolvedIsAppliance =
-    typeof isAppliance === "boolean"
-      ? isAppliance
-      : enquiryType === "appliance";
+    typeof isAppliance === "boolean" ? isAppliance : enquiryType === "appliance";
 
   const [items, setItems] = useState<EnquiryPartItem[]>([
     {
@@ -93,20 +90,13 @@ export default function SparePartsEnquiryForm({
     },
   ]);
 
-  const [applianceQuantity, setApplianceQuantity] =
-    useState(1);
+  const [applianceQuantity, setApplianceQuantity] = useState(1);
 
-  const [customerName, setCustomerName] = useState(
-    user?.fullName || "",
-  );
+  const [customerName, setCustomerName] = useState(user?.fullName || "");
 
-  const [phone, setPhone] = useState(
-    user?.phone || "",
-  );
+  const [phone, setPhone] = useState(user?.phone || "");
 
-  const [email, setEmail] = useState(
-    user?.email || "",
-  );
+  const [email, setEmail] = useState(user?.email || "");
 
   const [address, setAddress] = useState("");
   const [preferredDate, setPreferredDate] = useState("");
@@ -119,9 +109,7 @@ export default function SparePartsEnquiryForm({
   const today = useMemo(() => {
     const now = new Date();
 
-    return `${now.getFullYear()}-${String(
-      now.getMonth() + 1,
-    ).padStart(2, "0")}-${String(
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
       now.getDate(),
     ).padStart(2, "0")}`;
   }, []);
@@ -138,30 +126,20 @@ export default function SparePartsEnquiryForm({
   useEffect(() => {
     if (!user) return;
 
-    setCustomerName((current) =>
-      current || user.fullName || "",
-    );
+    setCustomerName((current) => current || user.fullName || "");
 
-    setPhone((current) =>
-      current || user.phone || "",
-    );
+    setPhone((current) => current || user.phone || "");
 
-    setEmail((current) =>
-      current || user.email || "",
-    );
+    setEmail((current) => current || user.email || "");
   }, [user]);
 
   const selectedPartCount = useMemo(
-    () =>
-      items.filter(
-        (item) => Boolean(item.partId),
-      ).length,
+    () => items.filter((item) => Boolean(item.partId)).length,
     [items],
   );
 
   const canSubmit = resolvedIsAppliance
-    ? Boolean(resolvedAppliance) &&
-      !applianceLoadError
+    ? Boolean(resolvedAppliance) && !applianceLoadError
     : selectedPartCount > 0;
 
   const selectedParts = useMemo(
@@ -170,10 +148,7 @@ export default function SparePartsEnquiryForm({
         .filter((item) => item.partId)
         .map((item) => ({
           item,
-          part:
-            normalizedParts.find(
-              (part) => part._id === item.partId,
-            ) || null,
+          part: normalizedParts.find((part) => part._id === item.partId) || null,
         })),
     [items, normalizedParts],
   );
@@ -186,32 +161,16 @@ export default function SparePartsEnquiryForm({
         return total;
       }
 
-      return (
-        total +
-        price *
-          Math.max(1, entry.item.quantity)
-      );
+      return total + price * Math.max(1, entry.item.quantity);
     }, 0);
   }, [selectedParts]);
 
-  const appliancePrice =
-    Number(resolvedAppliance?.price) || 0;
+  const appliancePrice = Number(resolvedAppliance?.price) || 0;
 
-  const applianceTotal =
-    appliancePrice *
-    Math.max(1, applianceQuantity);
+  const applianceTotal = appliancePrice * Math.max(1, applianceQuantity);
 
-  const updateItem = (
-    index: number,
-    next: EnquiryPartItem,
-  ) => {
-    setItems((previous) =>
-      previous.map((item, itemIndex) =>
-        itemIndex === index
-          ? next
-          : item,
-      ),
-    );
+  const updateItem = (index: number, next: EnquiryPartItem) => {
+    setItems((previous) => previous.map((item, itemIndex) => (itemIndex === index ? next : item)));
   };
 
   const addPartRow = () => {
@@ -230,84 +189,57 @@ export default function SparePartsEnquiryForm({
         return previous;
       }
 
-      return previous.filter(
-        (_, itemIndex) =>
-          itemIndex !== index,
-      );
+      return previous.filter((_, itemIndex) => itemIndex !== index);
     });
   };
 
-  const incrementPartQuantity = (
-    index: number,
-  ) => {
+  const incrementPartQuantity = (index: number) => {
     const current = items[index];
 
     if (!current) return;
 
     updateItem(index, {
       ...current,
-      quantity: Math.max(
-        1,
-        current.quantity + 1,
-      ),
+      quantity: Math.max(1, current.quantity + 1),
     });
   };
 
-  const decrementPartQuantity = (
-    index: number,
-  ) => {
+  const decrementPartQuantity = (index: number) => {
     const current = items[index];
 
     if (!current) return;
 
     updateItem(index, {
       ...current,
-      quantity: Math.max(
-        1,
-        current.quantity - 1,
-      ),
+      quantity: Math.max(1, current.quantity - 1),
     });
   };
 
   const validateDateTime = () => {
     if (!preferredDate) {
-      setError(
-        "Please select a preferred date.",
-      );
+      setError("Please select a preferred date.");
       return false;
     }
 
     if (preferredDate < today) {
-      setError(
-        "Please select today or a future date.",
-      );
+      setError("Please select today or a future date.");
       return false;
     }
 
     if (!preferredTime) {
-      setError(
-        "Please select a preferred time.",
-      );
+      setError("Please select a preferred time.");
       return false;
     }
 
-    if (
-      preferredDate === today &&
-      preferredTime <= currentTime
-    ) {
-      setError(
-        "Please select a future time.",
-      );
+    if (preferredDate === today && preferredTime <= currentTime) {
+      setError("Please select a future time.");
       return false;
     }
 
     return true;
   };
 
-  const readApiError = async (
-    response: Response,
-    fallback: string,
-  ) => {
+  const readApiError = async (response: Response, fallback: string) => {
     try {
       const data = await response.json();
 
@@ -315,10 +247,7 @@ export default function SparePartsEnquiryForm({
         return data.message.join(", ");
       }
 
-      if (
-        typeof data?.message === "string" &&
-        data.message.trim()
-      ) {
+      if (typeof data?.message === "string" && data.message.trim()) {
         return data.message;
       }
 
@@ -328,49 +257,35 @@ export default function SparePartsEnquiryForm({
     }
   };
 
-  const onSubmit = async (
-    event: React.FormEvent<HTMLFormElement>,
-  ) => {
+  const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
 
-    const trimmedName =
-      customerName.trim();
+    const trimmedName = customerName.trim();
 
-    const trimmedPhone =
-      phone.trim();
+    const trimmedPhone = phone.trim();
 
-    const trimmedEmail =
-      email.trim();
+    const trimmedEmail = email.trim();
 
-    const trimmedAddress =
-      address.trim();
+    const trimmedAddress = address.trim();
 
     if (!trimmedName) {
-      setError(
-        "Please enter your full name.",
-      );
+      setError("Please enter your full name.");
       return;
     }
 
     if (!isValidPhone(trimmedPhone)) {
-      setError(
-        "Enter a valid 10-digit mobile number.",
-      );
+      setError("Enter a valid 10-digit mobile number.");
       return;
     }
 
     if (!trimmedEmail) {
-      setError(
-        "Please enter your email address.",
-      );
+      setError("Please enter your email address.");
       return;
     }
 
     if (!trimmedAddress) {
-      setError(
-        "Please enter your address.",
-      );
+      setError("Please enter your address.");
       return;
     }
 
@@ -380,9 +295,7 @@ export default function SparePartsEnquiryForm({
 
     if (resolvedIsAppliance) {
       if (!resolvedAppliance) {
-        setError(
-          "Product could not be loaded. Please return to the product page and try again.",
-        );
+        setError("Product could not be loaded. Please return to the product page and try again.");
         return;
       }
     } else {
@@ -390,16 +303,11 @@ export default function SparePartsEnquiryForm({
         .filter((item) => item.partId)
         .map((item) => ({
           partId: item.partId,
-          quantity: Math.max(
-            1,
-            Number(item.quantity) || 1,
-          ),
+          quantity: Math.max(1, Number(item.quantity) || 1),
         }));
 
       if (normalizedItems.length === 0) {
-        setError(
-          "Please select at least one spare part.",
-        );
+        setError("Please select at least one spare part.");
         return;
       }
     }
@@ -413,25 +321,18 @@ export default function SparePartsEnquiryForm({
       address: trimmedAddress,
       preferredDate,
       preferredTime,
-      notes:
-        notes.trim() || undefined,
+      notes: notes.trim() || undefined,
     };
 
     try {
       let authToken = token;
 
       if (!user || !authToken) {
-        authToken =
-          await continueWithPhone(
-            trimmedPhone,
-            trimmedName,
-          );
+        authToken = await continueWithPhone(trimmedPhone, trimmedName);
       }
 
       if (!authToken) {
-        throw new Error(
-          "Authentication failed. Please try again.",
-        );
+        throw new Error("Authentication failed. Please try again.");
       }
 
       if (!resolvedIsAppliance) {
@@ -439,104 +340,65 @@ export default function SparePartsEnquiryForm({
           .filter((item) => item.partId)
           .map((item) => ({
             partId: item.partId,
-            quantity: Math.max(
-              1,
-              Number(item.quantity) || 1,
-            ),
+            quantity: Math.max(1, Number(item.quantity) || 1),
           }));
 
-        const response = await fetch(
-          `${API_URL}/part-orders`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type":
-                "application/json",
-              Authorization: `Bearer ${authToken}`,
-            },
-            body: JSON.stringify({
-              orderType: "part",
-              contactData: contactPayload,
-              items: normalizedItems,
-            }),
+        const response = await fetch(`${API_URL}/part-orders`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${authToken}`,
           },
-        );
+          body: JSON.stringify({
+            orderType: "part",
+            contactData: contactPayload,
+            items: normalizedItems,
+          }),
+        });
 
         if (!response.ok) {
-          throw new Error(
-            await readApiError(
-              response,
-              "Failed to submit spare part request.",
-            ),
-          );
+          throw new Error(await readApiError(response, "Failed to submit spare part request."));
         }
 
-        router.push(
-          "/orders?success=true",
-        );
+        router.push("/orders?success=true");
 
         return;
       }
 
       if (!resolvedAppliance) {
-        setError(
-          "Product could not be loaded. Please return to the product page and try again.",
-        );
+        setError("Product could not be loaded. Please return to the product page and try again.");
         setIsSubmitting(false);
         return;
       }
 
-      const response = await fetch(
-        `${API_URL}/part-orders`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type":
-              "application/json",
-            Authorization: `Bearer ${authToken}`,
-          },
-          body: JSON.stringify({
-            orderType: "appliance",
-            contactData: contactPayload,
-            applianceItem: {
-              applianceId:
-                resolvedAppliance.id,
-              slug:
-                resolvedAppliance.slug,
-              name:
-                resolvedAppliance.name,
-              brand:
-                resolvedAppliance.brand,
-              modelNumber:
-                resolvedAppliance.modelNumber,
-              price:
-                resolvedAppliance.price,
-              quantity: Math.max(
-                1,
-                applianceQuantity,
-              ),
-            },
-          }),
+      const response = await fetch(`${API_URL}/part-orders`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
         },
-      );
+        body: JSON.stringify({
+          orderType: "appliance",
+          contactData: contactPayload,
+          applianceItem: {
+            applianceId: resolvedAppliance.id,
+            slug: resolvedAppliance.slug,
+            name: resolvedAppliance.name,
+            brand: resolvedAppliance.brand,
+            modelNumber: resolvedAppliance.modelNumber,
+            price: resolvedAppliance.price,
+            quantity: Math.max(1, applianceQuantity),
+          },
+        }),
+      });
 
       if (!response.ok) {
-        throw new Error(
-          await readApiError(
-            response,
-            "Failed to submit appliance enquiry.",
-          ),
-        );
+        throw new Error(await readApiError(response, "Failed to submit appliance enquiry."));
       }
 
-      router.push(
-        "/orders?success=true",
-      );
+      router.push("/orders?success=true");
     } catch (submissionError) {
-      console.error(
-        "Shop enquiry submission failed:",
-        submissionError,
-      );
+      console.error("Shop enquiry submission failed:", submissionError);
 
       setError(
         submissionError instanceof Error
@@ -549,10 +411,7 @@ export default function SparePartsEnquiryForm({
   };
 
   return (
-    <form
-      onSubmit={onSubmit}
-      className="space-y-5"
-    >
+    <form onSubmit={onSubmit} className="space-y-5">
       {/* Error */}
       {error ? (
         <div
@@ -562,13 +421,9 @@ export default function SparePartsEnquiryForm({
           <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
 
           <div>
-            <p className="text-xs font-black">
-              We couldn't submit your request
-            </p>
+            <p className="text-xs font-black">We couldn&apos;t submit your request</p>
 
-            <p className="mt-1 text-xs leading-5 text-red-700">
-              {error}
-            </p>
+            <p className="mt-1 text-xs leading-5 text-red-700">{error}</p>
           </div>
         </div>
       ) : null}
@@ -576,11 +431,7 @@ export default function SparePartsEnquiryForm({
       {/* Step 1 */}
       <FormSection
         number="01"
-        title={
-          resolvedIsAppliance
-            ? "Review your appliance"
-            : "Choose your spare parts"
-        }
+        title={resolvedIsAppliance ? "Review your appliance" : "Choose your spare parts"}
         description={
           resolvedIsAppliance
             ? "Confirm the product and quantity you want to enquire about."
@@ -592,9 +443,7 @@ export default function SparePartsEnquiryForm({
             <ApplianceSummary
               appliance={resolvedAppliance}
               quantity={applianceQuantity}
-              onQuantityChange={
-                setApplianceQuantity
-              }
+              onQuantityChange={setApplianceQuantity}
             />
           ) : (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
@@ -602,13 +451,10 @@ export default function SparePartsEnquiryForm({
                 <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
 
                 <div>
-                  <p className="text-sm font-black text-amber-900">
-                    Product unavailable
-                  </p>
+                  <p className="text-sm font-black text-amber-900">Product unavailable</p>
 
                   <p className="mt-1 text-xs leading-5 text-amber-800">
-                    Return to the appliance catalogue
-                    and open the enquiry again.
+                    Return to the appliance catalogue and open the enquiry again.
                   </p>
                 </div>
               </div>
@@ -622,17 +468,11 @@ export default function SparePartsEnquiryForm({
                 index={index}
                 item={item}
                 parts={normalizedParts}
-                canRemove={
-                  items.length > 1
-                }
+                canRemove={items.length > 1}
                 onChange={updateItem}
                 onRemove={removePartRow}
-                onIncrement={
-                  incrementPartQuantity
-                }
-                onDecrement={
-                  decrementPartQuantity
-                }
+                onIncrement={incrementPartQuantity}
+                onDecrement={decrementPartQuantity}
               />
             ))}
 
@@ -647,27 +487,20 @@ export default function SparePartsEnquiryForm({
           </div>
         )}
 
-        {!resolvedIsAppliance &&
-        selectedPartCount > 0 ? (
+        {!resolvedIsAppliance && selectedPartCount > 0 ? (
           <div className="mt-4 flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-600" />
 
               <span className="text-xs font-bold text-slate-700">
-                {selectedPartCount}{" "}
-                {selectedPartCount === 1
-                  ? "part"
-                  : "parts"}{" "}
-                selected
+                {selectedPartCount} {selectedPartCount === 1 ? "part" : "parts"} selected
               </span>
             </div>
 
             {estimatedPartTotal > 0 ? (
               <span className="text-xs font-black text-slate-900">
                 â‚¹
-                {estimatedPartTotal.toLocaleString(
-                  "en-IN",
-                )}
+                {estimatedPartTotal.toLocaleString("en-IN")}
               </span>
             ) : null}
           </div>
@@ -681,79 +514,47 @@ export default function SparePartsEnquiryForm({
         description="We'll use these details to confirm availability and contact you."
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label="Full name"
-            required
-            icon={<UserRound />}
-          >
+          <Field label="Full name" required icon={<UserRound />}>
             <input
               required
               value={customerName}
-              onChange={(event) =>
-                setCustomerName(
-                  event.target.value,
-                )
-              }
+              onChange={(event) => setCustomerName(event.target.value)}
               placeholder="Your full name"
               autoComplete="name"
               className={inputClass}
             />
           </Field>
 
-          <Field
-            label="Mobile number"
-            required
-            icon={<Phone />}
-          >
+          <Field label="Mobile number" required icon={<Phone />}>
             <input
               required
               type="tel"
               inputMode="tel"
               value={phone}
-              onChange={(event) =>
-                setPhone(
-                  event.target.value,
-                )
-              }
+              onChange={(event) => setPhone(event.target.value)}
               placeholder="10-digit mobile number"
               autoComplete="tel"
               className={inputClass}
             />
           </Field>
 
-          <Field
-            label="Email address"
-            required
-            icon={<Mail />}
-          >
+          <Field label="Email address" required icon={<Mail />}>
             <input
               required
               type="email"
               value={email}
-              onChange={(event) =>
-                setEmail(
-                  event.target.value,
-                )
-              }
+              onChange={(event) => setEmail(event.target.value)}
               placeholder="you@example.com"
               autoComplete="email"
               className={inputClass}
             />
           </Field>
 
-          <Field
-            label="Address"
-            required
-            icon={<MapPin />}
-          >
+          <Field label="Address" required icon={<MapPin />}>
             <input
               required
               value={address}
-              onChange={(event) =>
-                setAddress(
-                  event.target.value,
-                )
-              }
+              onChange={(event) => setAddress(event.target.value)}
               placeholder="House no, area, city"
               autoComplete="street-address"
               className={inputClass}
@@ -769,45 +570,28 @@ export default function SparePartsEnquiryForm({
         description="Choose when you'd like Fixxer to contact you about this request."
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label="Preferred date"
-            required
-            icon={<CalendarDays />}
-          >
+          <Field label="Preferred date" required icon={<CalendarDays />}>
             <input
               required
               type="date"
               min={today}
               value={preferredDate}
               onChange={(event) => {
-                const nextDate =
-                  event.target.value;
+                const nextDate = event.target.value;
 
-                if (
-                  nextDate &&
-                  nextDate < today
-                ) {
-                  setError(
-                    "Please select today or a future date.",
-                  );
+                if (nextDate && nextDate < today) {
+                  setError("Please select today or a future date.");
                   return;
                 }
 
                 setError("");
-                setPreferredDate(
-                  nextDate,
-                );
+                setPreferredDate(nextDate);
 
-                if (
-                  nextDate !== today
-                ) {
+                if (nextDate !== today) {
                   return;
                 }
 
-                if (
-                  preferredTime &&
-                  preferredTime <= currentTime
-                ) {
+                if (preferredTime && preferredTime <= currentTime) {
                   setPreferredTime("");
                 }
               }}
@@ -815,39 +599,22 @@ export default function SparePartsEnquiryForm({
             />
           </Field>
 
-          <Field
-            label="Preferred time"
-            required
-            icon={<Clock3 />}
-          >
+          <Field label="Preferred time" required icon={<Clock3 />}>
             <input
               required
               type="time"
-              min={
-                preferredDate === today
-                  ? currentTime
-                  : undefined
-              }
+              min={preferredDate === today ? currentTime : undefined}
               value={preferredTime}
               onChange={(event) => {
-                const nextTime =
-                  event.target.value;
+                const nextTime = event.target.value;
 
-                if (
-                  preferredDate === today &&
-                  nextTime &&
-                  nextTime <= currentTime
-                ) {
-                  setError(
-                    "Please select a future time.",
-                  );
+                if (preferredDate === today && nextTime && nextTime <= currentTime) {
+                  setError("Please select a future time.");
                   return;
                 }
 
                 setError("");
-                setPreferredTime(
-                  nextTime,
-                );
+                setPreferredTime(nextTime);
               }}
               className={inputClass}
             />
@@ -858,9 +625,8 @@ export default function SparePartsEnquiryForm({
           <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
 
           <p className="text-[10px] leading-5 text-slate-500">
-            This is your preferred contact/request
-            time. Final availability will be confirmed
-            by Fixxer.
+            This is your preferred contact/request time. Final availability will be confirmed by
+            Fixxer.
           </p>
         </div>
       </FormSection>
@@ -874,9 +640,7 @@ export default function SparePartsEnquiryForm({
       >
         <textarea
           value={notes}
-          onChange={(event) =>
-            setNotes(event.target.value)
-          }
+          onChange={(event) => setNotes(event.target.value)}
           placeholder={
             resolvedIsAppliance
               ? "Installation preferences, room details, urgency..."
@@ -893,9 +657,7 @@ export default function SparePartsEnquiryForm({
           <div className="flex items-center gap-2">
             <Package className="h-4 w-4 text-primary" />
 
-            <h2 className="text-xs font-black text-slate-900">
-              Request summary
-            </h2>
+            <h2 className="text-xs font-black text-slate-900">Request summary</h2>
           </div>
         </div>
 
@@ -909,17 +671,14 @@ export default function SparePartsEnquiryForm({
                   </p>
 
                   <p className="mt-1 text-[10px] font-semibold text-slate-400">
-                    Quantity Ã—{" "}
-                    {applianceQuantity}
+                    Quantity Ã— {applianceQuantity}
                   </p>
                 </div>
 
                 {applianceTotal > 0 ? (
                   <span className="shrink-0 text-sm font-black text-primary">
                     â‚¹
-                    {applianceTotal.toLocaleString(
-                      "en-IN",
-                    )}
+                    {applianceTotal.toLocaleString("en-IN")}
                   </span>
                 ) : (
                   <span className="shrink-0 text-xs font-bold text-slate-400">
@@ -928,64 +687,48 @@ export default function SparePartsEnquiryForm({
                 )}
               </div>
             ) : (
-              <p className="text-xs text-slate-400">
-                Product information is unavailable.
-              </p>
+              <p className="text-xs text-slate-400">Product information is unavailable.</p>
             )
           ) : selectedParts.length > 0 ? (
             <div className="space-y-3">
-              {selectedParts.map(
-                ({ item, part }, index) => (
-                  <div
-                    key={`${item.partId}-${index}`}
-                    className="flex items-center justify-between gap-4"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-black text-slate-800">
-                        {part?.name ||
-                          "Selected spare part"}
-                      </p>
+              {selectedParts.map(({ item, part }, index) => (
+                <div
+                  key={`${item.partId}-${index}`}
+                  className="flex items-center justify-between gap-4"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-black text-slate-800">
+                      {part?.name || "Selected spare part"}
+                    </p>
 
-                      <p className="mt-0.5 text-[10px] font-semibold text-slate-400">
-                        Qty Ã—{" "}
-                        {item.quantity}
-                      </p>
-                    </div>
-
-                    {part &&
-                    Number(part.price) > 0 ? (
-                      <span className="shrink-0 text-xs font-black text-slate-900">
-                        â‚¹
-                        {(
-                          Number(
-                            part.price,
-                          ) *
-                          item.quantity
-                        ).toLocaleString(
-                          "en-IN",
-                        )}
-                      </span>
-                    ) : (
-                      <span className="shrink-0 text-[10px] font-bold text-slate-400">
-                        Price to confirm
-                      </span>
-                    )}
+                    <p className="mt-0.5 text-[10px] font-semibold text-slate-400">
+                      Qty Ã— {item.quantity}
+                    </p>
                   </div>
-                ),
-              )}
+
+                  {part && Number(part.price) > 0 ? (
+                    <span className="shrink-0 text-xs font-black text-slate-900">
+                      â‚¹
+                      {(Number(part.price) * item.quantity).toLocaleString("en-IN")}
+                    </span>
+                  ) : (
+                    <span className="shrink-0 text-[10px] font-bold text-slate-400">
+                      Price to confirm
+                    </span>
+                  )}
+                </div>
+              ))}
 
               <div className="mt-3 border-t border-slate-100 pt-3">
                 <p className="text-[10px] leading-5 text-slate-400">
-                  Any displayed price is indicative. Fixxer
-                  will confirm fit, stock and final pricing
-                  before fulfilment.
+                  Any displayed price is indicative. Fixxer will confirm fit, stock and final
+                  pricing before fulfilment.
                 </p>
               </div>
             </div>
           ) : (
             <p className="text-xs text-slate-400">
-              Select a part above to see your request
-              summary.
+              Select a part above to see your request summary.
             </p>
           )}
         </div>
@@ -995,10 +738,7 @@ export default function SparePartsEnquiryForm({
       <div className="rounded-[22px] border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
         <button
           type="submit"
-          disabled={
-            isSubmitting ||
-            !canSubmit
-          }
+          disabled={isSubmitting || !canSubmit}
           className="flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-black text-white shadow-lg shadow-primary/20 transition-all hover:bg-primary/90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isSubmitting ? (
@@ -1009,9 +749,7 @@ export default function SparePartsEnquiryForm({
           ) : (
             <>
               <Send className="h-4 w-4" />
-              {resolvedIsAppliance
-                ? "Submit appliance enquiry"
-                : "Submit spare part request"}
+              {resolvedIsAppliance ? "Submit appliance enquiry" : "Submit spare part request"}
             </>
           )}
         </button>
@@ -1020,8 +758,8 @@ export default function SparePartsEnquiryForm({
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
 
           <p className="text-[9px] font-semibold leading-4 text-slate-400">
-            No payment is required to submit this request.
-            Fixxer will confirm availability and next steps.
+            No payment is required to submit this request. Fixxer will confirm availability and next
+            steps.
           </p>
         </div>
       </div>
@@ -1059,9 +797,7 @@ function FormSection({
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-black text-slate-950">
-                {title}
-              </h2>
+              <h2 className="text-sm font-black text-slate-950">{title}</h2>
 
               {optional ? (
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[8px] font-black uppercase tracking-wide text-slate-400">
@@ -1070,16 +806,12 @@ function FormSection({
               ) : null}
             </div>
 
-            <p className="mt-1 text-[10px] leading-5 text-slate-400">
-              {description}
-            </p>
+            <p className="mt-1 text-[10px] leading-5 text-slate-400">{description}</p>
           </div>
         </div>
       </div>
 
-      <div className="p-4 sm:p-5">
-        {children}
-      </div>
+      <div className="p-4 sm:p-5">{children}</div>
     </section>
   );
 }
@@ -1099,21 +831,14 @@ function Field({
     <div className="space-y-2">
       <label className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.12em] text-slate-500">
         <span className="text-slate-400">
-          {React.cloneElement(
-            icon as React.ReactElement<{ className?: string }>,
-            {
-              className: "h-3.5 w-3.5",
-            },
-          )}
+          {React.cloneElement(icon as React.ReactElement<{ className?: string }>, {
+            className: "h-3.5 w-3.5",
+          })}
         </span>
 
         {label}
 
-        {required ? (
-          <span className="text-primary">
-            *
-          </span>
-        ) : null}
+        {required ? <span className="text-primary">*</span> : null}
       </label>
 
       {children}
@@ -1135,18 +860,12 @@ function PartRow({
   item: EnquiryPartItem;
   parts: AvailablePart[];
   canRemove: boolean;
-  onChange: (
-    index: number,
-    next: EnquiryPartItem,
-  ) => void;
+  onChange: (index: number, next: EnquiryPartItem) => void;
   onRemove: (index: number) => void;
   onIncrement: (index: number) => void;
   onDecrement: (index: number) => void;
 }) {
-  const selectedPart =
-    parts.find(
-      (part) => part._id === item.partId,
-    ) || null;
+  const selectedPart = parts.find((part) => part._id === item.partId) || null;
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
@@ -1158,9 +877,7 @@ function PartRow({
 
           {selectedPart ? (
             <p className="mt-1 truncate text-[10px] font-semibold text-slate-400">
-              {selectedPart.sku ||
-                selectedPart.partNumber ||
-                "Selected part"}
+              {selectedPart.sku || selectedPart.partNumber || "Selected part"}
             </p>
           ) : null}
         </div>
@@ -1168,9 +885,7 @@ function PartRow({
         {canRemove ? (
           <button
             type="button"
-            onClick={() =>
-              onRemove(index)
-            }
+            onClick={() => onRemove(index)}
             aria-label={`Remove part ${index + 1}`}
             className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
           >
@@ -1180,9 +895,7 @@ function PartRow({
       </div>
 
       <div className="mt-3">
-        <label className="sr-only">
-          Select spare part
-        </label>
+        <label className="sr-only">Select spare part</label>
 
         <div className="relative">
           <select
@@ -1191,38 +904,23 @@ function PartRow({
             onChange={(event) =>
               onChange(index, {
                 ...item,
-                partId:
-                  event.target.value,
+                partId: event.target.value,
               })
             }
             className={`${inputClass} appearance-none pr-10`}
           >
-            <option value="">
-              Select a spare part...
-            </option>
+            <option value="">Select a spare part...</option>
 
             {parts.map((part) => {
-              const price =
-                Number(part.price);
+              const price = Number(part.price);
 
-              const hasPrice =
-                Number.isFinite(price) &&
-                price > 0;
+              const hasPrice = Number.isFinite(price) && price > 0;
 
               return (
-                <option
-                  key={part._id}
-                  value={part._id}
-                >
+                <option key={part._id} value={part._id}>
                   {part.name}
-                  {part.brandSlug
-                    ? ` (${part.brandSlug})`
-                    : ""}
-                  {hasPrice
-                    ? ` â€” â‚¹${price.toLocaleString(
-                        "en-IN",
-                      )}`
-                    : ""}
+                  {part.brandSlug ? ` (${part.brandSlug})` : ""}
+                  {hasPrice ? ` â€” â‚¹${price.toLocaleString("en-IN")}` : ""}
                 </option>
               );
             })}
@@ -1240,12 +938,8 @@ function PartRow({
         <div className="flex items-center overflow-hidden rounded-xl border border-slate-200 bg-white">
           <button
             type="button"
-            onClick={() =>
-              onDecrement(index)
-            }
-            disabled={
-              item.quantity <= 1
-            }
+            onClick={() => onDecrement(index)}
+            disabled={item.quantity <= 1}
             aria-label="Decrease quantity"
             className="flex h-10 w-10 items-center justify-center text-slate-500 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
@@ -1253,17 +947,12 @@ function PartRow({
           </button>
 
           <span className="flex h-10 min-w-10 items-center justify-center border-x border-slate-100 px-2 text-xs font-black text-slate-900">
-            {Math.max(
-              1,
-              item.quantity,
-            )}
+            {Math.max(1, item.quantity)}
           </span>
 
           <button
             type="button"
-            onClick={() =>
-              onIncrement(index)
-            }
+            onClick={() => onIncrement(index)}
             aria-label="Increase quantity"
             className="flex h-10 w-10 items-center justify-center text-slate-500 transition-colors hover:bg-slate-50"
           >
@@ -1288,22 +977,10 @@ function PartRow({
           {Number(selectedPart.price) > 0 ? (
             <span className="shrink-0 text-[10px] font-black text-slate-800">
               â‚¹
-              {(
-                Number(
-                  selectedPart.price,
-                ) *
-                Math.max(
-                  1,
-                  item.quantity,
-                )
-              ).toLocaleString(
-                "en-IN",
-              )}
+              {(Number(selectedPart.price) * Math.max(1, item.quantity)).toLocaleString("en-IN")}
             </span>
           ) : (
-            <span className="shrink-0 text-[9px] font-bold text-slate-400">
-              Price to confirm
-            </span>
+            <span className="shrink-0 text-[9px] font-bold text-slate-400">Price to confirm</span>
           )}
         </div>
       ) : null}
@@ -1318,15 +995,11 @@ function ApplianceSummary({
 }: {
   appliance: ACProduct;
   quantity: number;
-  onQuantityChange: (
-    quantity: number,
-  ) => void;
+  onQuantityChange: (quantity: number) => void;
 }) {
-  const image =
-    appliance.images?.[0] || "";
+  const image = appliance.images?.[0] || "";
 
-  const price =
-    Number(appliance.price) || 0;
+  const price = Number(appliance.price) || 0;
 
   return (
     <div className="overflow-hidden rounded-2xl border border-primary/10 bg-primary/[0.03]">
@@ -1335,10 +1008,7 @@ function ApplianceSummary({
           {image ? (
             <Image
               src={image}
-              alt={
-                appliance.name ||
-                "Selected appliance"
-              }
+              alt={appliance.name || "Selected appliance"}
               fill
               sizes="96px"
               className="object-contain p-2"
@@ -1352,31 +1022,21 @@ function ApplianceSummary({
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-black leading-5 text-slate-950">
-            {appliance.name}
-          </p>
+          <p className="text-sm font-black leading-5 text-slate-950">{appliance.name}</p>
 
           <p className="mt-1 text-[10px] font-semibold text-slate-500">
             {appliance.brand}
-            {appliance.capacityTon
-              ? ` Â· ${appliance.capacityTon} Ton`
-              : ""}
-            {appliance.starRating
-              ? ` Â· ${appliance.starRating}-Star`
-              : ""}
+            {appliance.capacityTon ? ` Â· ${appliance.capacityTon} Ton` : ""}
+            {appliance.starRating ? ` Â· ${appliance.starRating}-Star` : ""}
           </p>
 
           {price > 0 ? (
             <p className="mt-2 text-sm font-black text-primary">
               â‚¹
-              {price.toLocaleString(
-                "en-IN",
-              )}
+              {price.toLocaleString("en-IN")}
             </p>
           ) : (
-            <p className="mt-2 text-[10px] font-bold text-slate-400">
-              Price to confirm
-            </p>
+            <p className="mt-2 text-[10px] font-bold text-slate-400">Price to confirm</p>
           )}
         </div>
       </div>
@@ -1389,14 +1049,7 @@ function ApplianceSummary({
         <div className="flex items-center overflow-hidden rounded-xl border border-slate-200">
           <button
             type="button"
-            onClick={() =>
-              onQuantityChange(
-                Math.max(
-                  1,
-                  quantity - 1,
-                ),
-              )
-            }
+            onClick={() => onQuantityChange(Math.max(1, quantity - 1))}
             disabled={quantity <= 1}
             aria-label="Decrease quantity"
             className="flex h-10 w-10 items-center justify-center text-slate-500 hover:bg-slate-50 disabled:opacity-40"
@@ -1410,14 +1063,7 @@ function ApplianceSummary({
 
           <button
             type="button"
-            onClick={() =>
-              onQuantityChange(
-                Math.max(
-                  1,
-                  quantity + 1,
-                ),
-              )
-            }
+            onClick={() => onQuantityChange(Math.max(1, quantity + 1))}
             aria-label="Increase quantity"
             className="flex h-10 w-10 items-center justify-center text-slate-500 hover:bg-slate-50"
           >
@@ -1428,8 +1074,7 @@ function ApplianceSummary({
 
       <div className="border-t border-primary/10 bg-primary/[0.03] px-4 py-3">
         <p className="text-[10px] leading-5 text-slate-500">
-          Our team will confirm availability, final
-          pricing and installation scheduling after you
+          Our team will confirm availability, final pricing and installation scheduling after you
           submit.
         </p>
       </div>

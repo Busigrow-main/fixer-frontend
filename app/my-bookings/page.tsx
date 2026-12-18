@@ -1257,7 +1257,9 @@ function BookingFeedbackPanel({
             {savedFeedback.resolved ? "resolved" : "not resolved"}
           </p>
           {savedFeedback.comment && (
-            <p className="mt-1 truncate text-xs text-zinc-500">"{savedFeedback.comment}"</p>
+            <p className="mt-1 truncate text-xs text-zinc-500">
+              &ldquo;{savedFeedback.comment}&rdquo;
+            </p>
           )}
         </div>
         <button

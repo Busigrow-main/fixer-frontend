@@ -1,17 +1,14 @@
 import Image from "next/image";
 
-const TECH_HANDS_IMG =
-  "https://images.pexels.com/photos/10521714/pexels-photo-10521714.jpeg";
+const TECH_HANDS_IMG = "https://images.pexels.com/photos/10521714/pexels-photo-10521714.jpeg";
 
-const SERVICE_VAN_IMG =
-  "https://images.pexels.com/photos/34848274/pexels-photo-34848274.jpeg";
+const SERVICE_VAN_IMG = "https://images.pexels.com/photos/34848274/pexels-photo-34848274.jpeg";
 
 export default function SocialProofSection() {
   return (
     <section className="overflow-hidden border-y border-outline-variant bg-surface-dim py-12 md:py-20">
       <div className="container mx-auto max-w-screen-2xl px-5 sm:px-6 md:px-10 xl:px-12">
         <div className="bg-surface-container-lowest rounded-[2rem] md:rounded-[2.5rem] p-6 md:p-12 xl:p-16 shadow-xl shadow-black/[0.03] relative overflow-hidden flex flex-col lg:flex-row items-center gap-10 md:gap-14">
-          
           {/* ── Left: Testimonial ── */}
           <div className="lg:w-1/2 flex flex-col">
             {/* Badge */}
@@ -25,8 +22,7 @@ export default function SocialProofSection() {
             </div>
 
             <h2 className="font-headline text-3xl md:text-6xl text-on-surface mb-5 md:mb-8 tracking-tight leading-tight md:leading-tight">
-              Trusted by your{" "}
-              <span className="italic text-primary">neighbors</span>.
+              Trusted by your <span className="italic text-primary">neighbors</span>.
             </h2>
 
             {/* Review */}
@@ -44,7 +40,8 @@ export default function SocialProofSection() {
               </div>
 
               <p className="text-base md:text-xl italic font-headline text-on-surface mb-4 md:mb-5 leading-relaxed md:leading-relaxed">
-                "Best appliance service provider in Patna. The technician was a master at his craft and fixed our refrigerator within an hour. Highly recommended!"
+                &ldquo;Best appliance service provider in Patna. The technician was a master at his
+                craft and fixed our refrigerator within an hour. Highly recommended!&rdquo;
               </p>
               <p className="font-label text-[10px] md:text-sm font-bold uppercase tracking-widest text-on-surface-variant">
                 — Rajesh K., Raja Bazar
@@ -62,7 +59,9 @@ export default function SocialProofSection() {
                   <span className="material-symbols-outlined icon-filled text-primary text-lg md:text-xl">
                     {icon}
                   </span>
-                  <span className="text-[9px] md:text-xs font-bold uppercase tracking-wider">{text}</span>
+                  <span className="text-[9px] md:text-xs font-bold uppercase tracking-wider">
+                    {text}
+                  </span>
                 </div>
               ))}
             </div>

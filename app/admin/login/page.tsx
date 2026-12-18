@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
 import FixxerLogo from "@/app/components/FixxerLogo";
@@ -55,7 +56,10 @@ export default function AdminLoginPage() {
       >
         <div style={{ textAlign: "center", marginBottom: 40 }}>
           <h1 style={{ fontSize: 28, fontWeight: 800, letterSpacing: -0.5 }}>
-            <FixxerLogo wordClassName="text-[var(--admin-text)]" accentClassName="text-[var(--admin-accent)]" />
+            <FixxerLogo
+              wordClassName="text-[var(--admin-text)]"
+              accentClassName="text-[var(--admin-accent)]"
+            />
           </h1>
           <p
             style={{
@@ -118,18 +122,23 @@ export default function AdminLoginPage() {
             />
           </div>
 
-          <button type="submit" disabled={loading} className="admin-btn admin-btn-primary" style={{ width: "100%", height: 48, fontSize: 14 }}>
+          <button
+            type="submit"
+            disabled={loading}
+            className="admin-btn admin-btn-primary"
+            style={{ width: "100%", height: 48, fontSize: 14 }}
+          >
             {loading ? <div className="admin-spinner" /> : "Sign in to Admin"}
           </button>
         </form>
 
         <div style={{ textAlign: "center", marginTop: 32 }}>
-          <a
+          <Link
             href="/"
             style={{ fontSize: 12, color: "var(--admin-text-muted)", textDecoration: "none" }}
           >
             ← Back to Website
-          </a>
+          </Link>
         </div>
       </div>
     </div>
