@@ -23,3 +23,44 @@ export function denyAdminPartRequest(token: string, requestId: string, reason: s
 export function cancelAdminPartRequest(token: string, requestId: string, reason: string): Promise<TechnicianPartRequest> {
   return apiFetch(`${ROUTE}/${encodeURIComponent(requestId)}/cancel`, { method: "POST", token, body: { reason } });
 }
+
+export function issueAdminPartRequest(
+  token: string,
+  requestId: string,
+  body: { quantity: number; idempotencyKey: string },
+): Promise<TechnicianPartRequest> {
+  return apiFetch(`${ROUTE}/${encodeURIComponent(requestId)}/issue`, {
+    method: "POST",
+    token,
+    body,
+  });
+}
+
+export function consumeAdminPartRequest(
+  token: string,
+  requestId: string,
+  body: { quantity: number; idempotencyKey: string; serialNumber?: string; warrantyMonths?: number },
+): Promise<TechnicianPartRequest> {
+  return apiFetch(`${ROUTE}/${encodeURIComponent(requestId)}/consume`, {
+    method: "POST",
+    token,
+    body,
+  });
+}
+
+export function returnAdminPartRequest(
+  token: string,
+  requestId: string,
+  body: {
+    quantity: number;
+    idempotencyKey: string;
+    condition: "UNUSED" | "DEFECTIVE";
+    reason?: string;
+  },
+): Promise<TechnicianPartRequest> {
+  return apiFetch(`${ROUTE}/${encodeURIComponent(requestId)}/returns`, {
+    method: "POST",
+    token,
+    body,
+  });
+}
