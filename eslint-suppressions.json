@@ -69,6 +69,11 @@
       "count": 1
     }
   },
+  "app/admin/customers/[customerId]/page.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
   "app/admin/feedback/page.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -319,7 +324,7 @@
   },
   "app/my-bookings/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 6
+      "count": 8
     },
     "react-hooks/immutability": {
       "count": 1

@@ -4,6 +4,7 @@ import {
   formatScheduleLabel,
   formatVisitSlot,
   getCustomerStatusView,
+  getCustomerDisplayAmount,
   statusToneClasses,
 } from "./customer-booking";
 
@@ -93,6 +94,16 @@ describe("customer-booking helpers", () => {
       expect(summary.totalAmount).toBe(349);
     });
 
+    it("shows the recalculated total after an admin changes the service price", () => {
+      const summary = buildCustomerPricingSummary({
+        estimatedAmount: 499,
+        invoiceData: { serviceTotal: 700, partsTotal: 0, totalAmount: 826 },
+      });
+
+      expect(summary.displayLabel).toBe("Current total");
+      expect(getCustomerDisplayAmount(summary)).toBe(826);
+    });
+
     it("marks unpaid incomplete bookings as estimated even without estimate field", () => {
       const summary = buildCustomerPricingSummary({
         invoiceData: { serviceTotal: 249, partsTotal: 0, totalAmount: 249 },
@@ -119,28 +130,39 @@ describe("customer-booking helpers", () => {
         },
       });
       expect(label).toBeTruthy();
+      expect(label).toMatch(/^Scheduled:/);
       expect(label).toMatch(/Sep|Sept|9/i);
     });
 
-    it("falls back to upcoming visit then preferred date", () => {
+    it("labels the actual upcoming visit as scheduled", () => {
       expect(
         formatScheduleLabel({
           upcomingVisit: { scheduledDate: "2026-09-25T08:00:00.000Z" },
         }),
-      ).toBeTruthy();
+      ).toMatch(/^Scheduled:/);
+    });
 
+    it("labels the customer preference as requested, not confirmed", () => {
       expect(
         formatScheduleLabel({
           preferredVisitDate: "2026-09-26",
           preferredVisitSlot: "MORNING",
         }),
-      ).toContain("2026-09-26");
+      ).toBe("Requested: 2026-09-26 · Morning (8am–12pm)");
 
       expect(
         formatScheduleLabel({
           schedule: { preferredVisitDate: "2026-09-27", preferredVisitSlot: null },
         }),
-      ).toBe("2026-09-27");
+      ).toBe("Requested: 2026-09-27");
+    });
+
+    it("uses the top-level expected arrival when the schedule object is absent", () => {
+      expect(
+        formatScheduleLabel({
+          expectedArrivalAt: "2026-09-24T10:30:00.000Z",
+        }),
+      ).toMatch(/^Scheduled:/);
     });
 
     it("returns null when no schedule info", () => {

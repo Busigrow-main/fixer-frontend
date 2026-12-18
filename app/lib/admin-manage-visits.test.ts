@@ -5,6 +5,7 @@ import {
   filterAssignableTechnicians,
   isAssignBlockedStatus,
   needsAssignBeforeVisit,
+  nextTechnicianVisitOrder,
   resolveBookingTechnicianId,
   resolveVisitTechnicianId,
 } from "./admin-manage-visits";
@@ -78,6 +79,29 @@ describe("admin manage visits / assign gates", () => {
     ).toEqual(["a", "c", "d"]);
   });
 
+  it("keeps Fixxer staff selectable while they have another job in progress", () => {
+    const techs = [
+      {
+        _id: "staff",
+        name: "Staff technician",
+        isActive: true,
+        availabilityStatus: "ON_JOB",
+        employmentType: "FIXXER_STAFF",
+      },
+      {
+        _id: "partner",
+        name: "Partner technician",
+        isActive: true,
+        availabilityStatus: "ON_JOB",
+        employmentType: "PARTNER",
+      },
+    ];
+
+    expect(filterAssignableTechnicians(techs).map((tech) => tech._id)).toEqual([
+      "staff",
+    ]);
+  });
+
   it("schedules fully: unassigned jobs assign-then-create; assigned skip assign", () => {
     expect(needsAssignBeforeVisit(undefined)).toBe(true);
     expect(needsAssignBeforeVisit("")).toBe(true);
@@ -86,5 +110,19 @@ describe("admin manage visits / assign gates", () => {
     expect(resolveVisitTechnicianId("techA", "picked")).toBe("techA");
     expect(resolveVisitTechnicianId(undefined, "picked")).toBe("picked");
     expect(resolveVisitTechnicianId(undefined, undefined)).toBe("");
+  });
+
+  it("chooses the next unused visit number when saved records contain duplicates", () => {
+    expect(nextTechnicianVisitOrder([{ visitOrder: 1 }, { visitOrder: 1 }])).toBe(2);
+    expect(nextTechnicianVisitOrder([{ visitOrder: 2 }, { visitOrder: 4 }])).toBe(1);
+    expect(
+      nextTechnicianVisitOrder([
+        { visitOrder: 1 },
+        { visitOrder: 2 },
+        { visitOrder: 3 },
+        { visitOrder: 4 },
+        { visitOrder: 5 },
+      ]),
+    ).toBe(6);
   });
 });

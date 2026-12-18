@@ -811,7 +811,9 @@ export default function AdminDashboardPage() {
                           </td>
                           <td className="muted">{shortDate(row.collectedAt)}</td>
                           <td className="num">{inr(row.customerTotal)}</td>
-                          <td className="num">{inr(row.customerTotalExTax ?? row.customerTotal)}</td>
+                          <td className="num">
+                            {inr(row.customerTotalExTax ?? row.customerTotal)}
+                          </td>
                           <td className="num strong">{inr(row.fixxerNet)}</td>
                           <td className="num">{inr(row.technicianNet)}</td>
                         </tr>

@@ -2,7 +2,8 @@
  * Admin scheduling helpers for Fixxer-staff technicians (pure, no React).
  * Mirrors the backend rules: 8 AM – 9 PM IST is a soft limit (warning + override),
  * no slots in the past (15-minute grace), admin always enters the duration,
- * back-to-back slots don't clash, a clash is a warning the admin may override.
+ * back-to-back slots don't clash, overlapping new/edited slots move forward in whole-hour
+ * steps; off-duty / outside-hours warnings may be overridden.
  */
 
 export const WORKDAY_START = "08:00";
@@ -126,22 +127,53 @@ export interface SlotConflict {
 /** Recognise the backend's 409 SLOT_CONFLICT body (Nest may nest it under `message`). */
 export function parseSlotConflict(status: number, data: unknown): SlotConflict | null {
   if (status !== 409 || !data || typeof data !== "object") return null;
-  const body = data as Record<string, any>;
+  const body = data as Record<string, unknown>;
+  const nested =
+    body.message && typeof body.message === "object"
+      ? (body.message as Record<string, unknown>)
+      : null;
   const candidate =
     body.code === "SLOT_CONFLICT"
       ? body
-      : body.message && typeof body.message === "object" && body.message.code === "SLOT_CONFLICT"
-        ? body.message
+      : nested?.code === "SLOT_CONFLICT"
+        ? nested
         : null;
   if (!candidate) return null;
+  const conflicts = Array.isArray(candidate.conflicts)
+    ? candidate.conflicts.flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const conflict = item as Record<string, unknown>;
+        return [
+          {
+            bookingId: String(conflict.bookingId || ""),
+            start: String(conflict.start || ""),
+            end: String(conflict.end || ""),
+            status: String(conflict.status || ""),
+          },
+        ];
+      })
+    : [];
+  const freeTechnicians = Array.isArray(candidate.freeTechnicians)
+    ? candidate.freeTechnicians.flatMap((item) => {
+        if (!item || typeof item !== "object") return [];
+        const technician = item as Record<string, unknown>;
+        return [
+          {
+            _id: String(technician._id || ""),
+            name: String(technician.name || ""),
+          },
+        ];
+      })
+    : [];
   return {
     code: "SLOT_CONFLICT",
     message: String(candidate.message || "Technician is busy in that slot."),
-    conflicts: Array.isArray(candidate.conflicts) ? candidate.conflicts : [],
+    conflicts,
     technicianUnavailable: !!candidate.technicianUnavailable,
     outsideWorkingHours: !!candidate.outsideWorkingHours,
-    nextFreeStart: candidate.nextFreeStart || null,
-    freeTechnicians: Array.isArray(candidate.freeTechnicians) ? candidate.freeTechnicians : [],
+    nextFreeStart:
+      typeof candidate.nextFreeStart === "string" ? candidate.nextFreeStart : null,
+    freeTechnicians,
   };
 }
 

@@ -78,3 +78,17 @@ export function resolveVisitTechnicianId(
 ): string {
   return String(assignedTechnicianId || pickedTechnicianId || "");
 }
+
+export function nextTechnicianVisitOrder(
+  visits: readonly { visitOrder?: number | null }[],
+): number {
+  const usedOrders = new Set(
+    visits
+      .map((visit) => Number(visit.visitOrder))
+      .filter((order) => Number.isInteger(order) && order >= 1 && order <= 5),
+  );
+  for (let order = 1; order <= 5; order += 1) {
+    if (!usedOrders.has(order)) return order;
+  }
+  return 6;
+}

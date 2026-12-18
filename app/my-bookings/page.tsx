@@ -12,6 +12,7 @@ import {
   buildCustomerPricingSummary,
   formatInr,
   formatScheduleLabel,
+  getCustomerDisplayAmount,
   getCustomerStatusView,
   statusToneClasses,
 } from "@/app/lib/customer-booking";
@@ -49,15 +50,7 @@ function formatDate(value?: string) {
   });
 }
 
-function StatusPill({
-  dot,
-  pill,
-  label,
-}: {
-  dot: string;
-  pill: string;
-  label: string;
-}) {
+function StatusPill({ dot, pill, label }: { dot: string; pill: string; label: string }) {
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${pill}`}
@@ -68,56 +61,30 @@ function StatusPill({
   );
 }
 
-function IconTile({
-  icon,
-  filled = false,
-}: {
-  icon: string;
-  filled?: boolean;
-}) {
+function IconTile({ icon, filled = false }: { icon: string; filled?: boolean }) {
   return (
     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-      <span
-        className={`material-symbols-outlined text-[22px] ${
-          filled ? "icon-filled" : ""
-        }`}
-      >
+      <span className={`material-symbols-outlined text-[22px] ${filled ? "icon-filled" : ""}`}>
         {icon}
       </span>
     </span>
   );
 }
 
-function MetaRow({
-  icon,
-  children,
-}: {
-  icon: string;
-  children: React.ReactNode;
-}) {
+function MetaRow({ icon, children }: { icon: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-2.5 text-[13px] leading-snug text-zinc-700">
-      <span className="material-symbols-outlined mt-px text-[18px] text-primary/70">
-        {icon}
-      </span>
+      <span className="material-symbols-outlined mt-px text-[18px] text-primary/70">{icon}</span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }
 
-function Label({
-  icon,
-  children,
-}: {
-  icon?: string;
-  children: React.ReactNode;
-}) {
+function Label({ icon, children }: { icon?: string; children: React.ReactNode }) {
   return (
     <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-zinc-500">
       {icon && (
-        <span className="material-symbols-outlined text-[16px] text-primary/70">
-          {icon}
-        </span>
+        <span className="material-symbols-outlined text-[16px] text-primary/70">{icon}</span>
       )}
       {children}
     </p>
@@ -141,9 +108,7 @@ function MyBookingsContent() {
   const searchParams = useSearchParams();
   const refreshKey = searchParams.get("refresh");
 
-  const [showSuccess, setShowSuccess] = useState(
-    searchParams.get("success") === "true",
-  );
+  const [showSuccess, setShowSuccess] = useState(searchParams.get("success") === "true");
 
   const [activeTab, setActiveTab] = useState<TabType>("repairs");
   const [bookings, setBookings] = useState<any[]>([]);
@@ -155,8 +120,7 @@ function MyBookingsContent() {
   const [cancellationReason, setCancellationReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
 
-  const [cancellationFeedback, setCancellationFeedback] =
-    useState<CancellationFeedback>(null);
+  const [cancellationFeedback, setCancellationFeedback] = useState<CancellationFeedback>(null);
 
   useEffect(() => {
     if (!showSuccess) return;
@@ -235,25 +199,18 @@ function MyBookingsContent() {
     if (!confirmed) return;
 
     try {
-      const res = await fetch(
-        `${API_URL}/user/bookings/${bookingId}/claim-warranty`,
-        {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
+      const res = await fetch(`${API_URL}/user/bookings/${bookingId}/claim-warranty`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
       if (res.ok) {
-        alert(
-          "Warranty claim received! A new check-up booking has been created.",
-        );
+        alert("Warranty claim received! A new check-up booking has been created.");
         fetchAllHistory();
       } else {
         const data = await res.json().catch(() => ({}));
 
-        const message = Array.isArray(data.message)
-          ? data.message.join(" ")
-          : data.message;
+        const message = Array.isArray(data.message) ? data.message.join(" ") : data.message;
 
         alert(message || "Could not claim warranty.");
       }
@@ -262,24 +219,18 @@ function MyBookingsContent() {
     }
   };
 
-  const handleCancelBooking = async (
-    bookingId: string,
-    reason: string,
-  ): Promise<boolean> => {
+  const handleCancelBooking = async (bookingId: string, reason: string): Promise<boolean> => {
     if (!token) return false;
 
     try {
-      const res = await fetch(
-        `${API_URL}/user/bookings/${bookingId}/cancel`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ reason }),
+      const res = await fetch(`${API_URL}/user/bookings/${bookingId}/cancel`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
         },
-      );
+        body: JSON.stringify({ reason }),
+      });
 
       if (res.ok) {
         setCancellationFeedback({
@@ -293,9 +244,7 @@ function MyBookingsContent() {
 
       const data = await res.json().catch(() => ({}));
 
-      const message = Array.isArray(data.message)
-        ? data.message.join(" ")
-        : data.message;
+      const message = Array.isArray(data.message) ? data.message.join(" ") : data.message;
 
       setCancellationFeedback({
         tone: "error",
@@ -360,15 +309,11 @@ function MyBookingsContent() {
 
   const getWarrantyStatus = (booking: any) => {
     const finished =
-      booking.jobClosed ||
-      booking.status === "COMPLETED" ||
-      booking.status === "PAYMENT_COLLECTED";
+      booking.jobClosed || booking.status === "COMPLETED" || booking.status === "PAYMENT_COLLECTED";
 
     if (!finished) return null;
 
-    const expiry = booking.warrantyExpiry
-      ? new Date(booking.warrantyExpiry)
-      : null;
+    const expiry = booking.warrantyExpiry ? new Date(booking.warrantyExpiry) : null;
 
     if (!expiry) {
       return { label: "Active (60 Days)", isActive: true };
@@ -376,9 +321,7 @@ function MyBookingsContent() {
 
     const now = new Date();
 
-    const diffDays = Math.ceil(
-      (expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
-    );
+    const diffDays = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 
     if (diffDays <= 0) {
       return { label: "Expired", isActive: false };
@@ -431,9 +374,7 @@ function MyBookingsContent() {
               }`}
             >
               <span className="material-symbols-outlined icon-filled text-[20px]">
-                {cancellationFeedback.tone === "success"
-                  ? "check_circle"
-                  : "error"}
+                {cancellationFeedback.tone === "success" ? "check_circle" : "error"}
               </span>
             </span>
 
@@ -455,17 +396,13 @@ function MyBookingsContent() {
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-100"
               aria-label="Dismiss cancellation message"
             >
-              <span className="material-symbols-outlined text-[18px]">
-                close
-              </span>
+              <span className="material-symbols-outlined text-[18px]">close</span>
             </button>
           </div>
 
           <div
             className={`h-0.5 ${
-              cancellationFeedback.tone === "success"
-                ? "bg-green-500"
-                : "bg-red-500"
+              cancellationFeedback.tone === "success" ? "bg-green-500" : "bg-red-500"
             }`}
           />
         </div>
@@ -477,10 +414,14 @@ function MyBookingsContent() {
           <div className="mx-auto w-full max-w-[720px] px-4 pb-1 pt-6 md:max-w-[960px] md:px-6 md:pb-4 md:pt-10 xl:max-w-[1040px] xl:px-8">
             {showSuccess && (
               <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-green-200 bg-green-50 p-3.5 animate-in fade-in slide-in-from-top-4 duration-500">
-                <span className="material-symbols-outlined icon-filled text-[22px] text-green-600">check_circle</span>
+                <span className="material-symbols-outlined icon-filled text-[22px] text-green-600">
+                  check_circle
+                </span>
                 <div>
                   <h3 className="text-sm font-semibold text-green-900">Booking request received</h3>
-                  <p className="text-[13px] text-green-800/80">Your technician booking request is being processed.</p>
+                  <p className="text-[13px] text-green-800/80">
+                    Your technician booking request is being processed.
+                  </p>
                 </div>
               </div>
             )}
@@ -490,9 +431,7 @@ function MyBookingsContent() {
                 role="alert"
                 className="mb-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-[13px] font-medium text-red-700"
               >
-                <span className="material-symbols-outlined text-[18px]">
-                  error
-                </span>
+                <span className="material-symbols-outlined text-[18px]">error</span>
                 <span>{error}</span>
               </div>
             )}
@@ -546,9 +485,7 @@ function MyBookingsContent() {
                       {t.count > 0 && (
                         <span
                           className={`absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold leading-none sm:hidden ${
-                            active
-                              ? "bg-white text-primary"
-                              : "bg-primary text-on-primary"
+                            active ? "bg-white text-primary" : "bg-primary text-on-primary"
                           }`}
                         >
                           {t.count}
@@ -561,9 +498,7 @@ function MyBookingsContent() {
                     {t.count > 0 && (
                       <span
                         className={`hidden rounded-full px-1.5 text-[11px] font-bold leading-[18px] sm:inline ${
-                          active
-                            ? "bg-white/25 text-on-primary"
-                            : "bg-primary/10 text-primary"
+                          active ? "bg-white/25 text-on-primary" : "bg-primary/10 text-primary"
                         }`}
                       >
                         {t.count}
@@ -579,14 +514,10 @@ function MyBookingsContent() {
           {!token && !authLoading ? (
             <div className={`${cardCls} px-5 py-10 text-center md:py-14`}>
               <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <span className="material-symbols-outlined text-[28px]">
-                  lock
-                </span>
+                <span className="material-symbols-outlined text-[28px]">lock</span>
               </span>
 
-              <p className="mt-3 text-base font-semibold text-zinc-900">
-                Authentication required
-              </p>
+              <p className="mt-3 text-base font-semibold text-zinc-900">Authentication required</p>
 
               <p className="mx-auto mt-1 max-w-xs text-[13px] text-zinc-500">
                 Enter your mobile number to view your technician bookings.
@@ -600,11 +531,7 @@ function MyBookingsContent() {
               </a>
             </div>
           ) : loading ? (
-            <div
-              className="space-y-3"
-              aria-busy="true"
-              aria-label="Syncing records"
-            >
+            <div className="space-y-3" aria-busy="true" aria-label="Syncing records">
               {[0, 1, 2].map((i) => (
                 <div key={i} className={`${cardCls} p-4 md:p-5`}>
                   <div className="flex gap-3">
@@ -624,14 +551,10 @@ function MyBookingsContent() {
           ) : activeCount === 0 ? (
             <div className={`${cardCls} px-5 py-10 text-center md:py-14`}>
               <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <span className="material-symbols-outlined text-[28px]">
-                  {emptyCopy.icon}
-                </span>
+                <span className="material-symbols-outlined text-[28px]">{emptyCopy.icon}</span>
               </span>
 
-              <p className="mt-3 text-base font-semibold text-zinc-900">
-                {emptyCopy.title}
-              </p>
+              <p className="mt-3 text-base font-semibold text-zinc-900">{emptyCopy.title}</p>
 
               <p className="mx-auto mt-1 max-w-xs text-[13px] leading-relaxed text-zinc-500">
                 {emptyCopy.body}
@@ -654,13 +577,10 @@ function MyBookingsContent() {
                     token={token}
                     getWarrantyStatus={getWarrantyStatus}
                     onClaimWarranty={handleClaimWarranty}
-                    onCancelBooking={(id) =>
-                      openCancellationModal(id)
-                    }
+                    onCancelBooking={(id) => openCancellationModal(id)}
                     onFeedbackSaved={() => fetchAllHistory(false)}
                   />
                 ))}
-
             </div>
           )}
         </section>
@@ -683,9 +603,7 @@ function MyBookingsContent() {
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
-                  <span className="material-symbols-outlined text-[22px]">
-                    cancel
-                  </span>
+                  <span className="material-symbols-outlined text-[22px]">cancel</span>
                 </span>
 
                 <div>
@@ -693,13 +611,11 @@ function MyBookingsContent() {
                     id="cancellation-dialog-title"
                     className="font-headline text-xl font-bold leading-tight text-zinc-900"
                   >
-                    Cancel{" "}
-                    booking?
+                    Cancel booking?
                   </h2>
 
                   <p className="mt-1 text-[13px] leading-snug text-zinc-500">
-                    Tell us why. This is saved with your{" "}
-                    booking.
+                    Tell us why. This is saved with your booking.
                   </p>
                 </div>
               </div>
@@ -711,9 +627,7 @@ function MyBookingsContent() {
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-100 disabled:opacity-50"
                 aria-label="Close cancellation dialog"
               >
-                <span className="material-symbols-outlined text-[20px]">
-                  close
-                </span>
+                <span className="material-symbols-outlined text-[20px]">close</span>
               </button>
             </div>
 
@@ -739,9 +653,7 @@ function MyBookingsContent() {
 
             <div className="mt-1.5 flex items-center justify-between text-xs text-zinc-500">
               <span>A short explanation is enough.</span>
-              <span className="font-semibold">
-                {cancellationReason.length}/500
-              </span>
+              <span className="font-semibold">{cancellationReason.length}/500</span>
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -807,35 +719,25 @@ function RepairBookingCard({
 
   const technician =
     booking.technician ||
-    (typeof booking.technicianId === "object" &&
-    booking.technicianId?.name
+    (typeof booking.technicianId === "object" && booking.technicianId?.name
       ? booking.technicianId
       : null);
 
-  const techName =
-    typeof technician === "object" && technician?.name
-      ? technician.name
-      : null;
+  const techName = typeof technician === "object" && technician?.name ? technician.name : null;
 
-  const techPhone =
-    typeof technician === "object" && technician?.phone
-      ? technician.phone
-      : null;
+  const techPhone = typeof technician === "object" && technician?.phone ? technician.phone : null;
 
   const hasTechnicianAssigned = !!(
     booking.hasTechnicianAssigned ||
     techName ||
     (booking.technicianId &&
-      (typeof booking.technicianId === "string" ||
-        typeof booking.technicianId === "object"))
+      (typeof booking.technicianId === "string" || typeof booking.technicianId === "object"))
   );
 
   const statusView =
     booking.statusView ||
     getCustomerStatusView(booking.status, {
-      isWarrantyClaim:
-        booking.isWarrantyClaim ||
-        booking.serviceType === "WARRANTY_CHECK",
+      isWarrantyClaim: booking.isWarrantyClaim || booking.serviceType === "WARRANTY_CHECK",
       arrivalAt: booking.arrivalAt,
       hasTechnicianAssigned,
     });
@@ -844,21 +746,18 @@ function RepairBookingCard({
   const pricing = buildCustomerPricingSummary(booking);
   const scheduleLabel = formatScheduleLabel(booking);
 
-  const showAmount =
-    pricing.estimatedAmount > 0 || pricing.totalAmount > 0;
+  const showAmount = pricing.estimatedAmount > 0 || pricing.totalAmount > 0;
 
-  const displayAmount =
-    pricing.isFinal || pricing.hasExtras
-      ? pricing.totalAmount
-      : pricing.estimatedAmount || pricing.serviceTotal;
+  const displayAmount = getCustomerDisplayAmount(pricing);
 
-  const partsList = booking.isWarrantyClaim
-    ? booking.originalParts
-    : booking.installedParts;
+  const partsList = booking.isWarrantyClaim ? booking.originalParts : booking.installedParts;
+  const partWarranties = (booking.installedParts || []).filter(
+    (part: any) =>
+      Number(part.warrantyMonths) > 0 || (part.warrantyStatus && part.warrantyStatus !== "NONE"),
+  );
 
   const hasParts =
-    (booking.installedParts?.length ?? 0) > 0 ||
-    (booking.originalParts?.length ?? 0) > 0;
+    (booking.installedParts?.length ?? 0) > 0 || (booking.originalParts?.length ?? 0) > 0;
 
   const canClaim = warranty?.isActive && !booking.claimBookingIds?.length;
 
@@ -868,13 +767,9 @@ function RepairBookingCard({
     booking.paymentStatus === "PAID_CASH" ||
     booking.paymentStatus === "PAID_ONLINE";
 
-  const canCancel = [
-    "PENDING",
-    "CONFIRMED",
-    "ASSIGNED",
-    "EN_ROUTE",
-    "RESCHEDULED",
-  ].includes(booking.status);
+  const canCancel = ["PENDING", "CONFIRMED", "ASSIGNED", "EN_ROUTE", "RESCHEDULED"].includes(
+    booking.status,
+  );
 
   const normalizedStatus = String(booking.status || "").toUpperCase();
   const canLeaveFeedback =
@@ -903,11 +798,7 @@ function RepairBookingCard({
                 {booking.serviceId?.name} Service
               </h3>
 
-              <StatusPill
-                dot={tone.dot}
-                pill={tone.badge}
-                label={statusView.label}
-              />
+              <StatusPill dot={tone.dot} pill={tone.badge} label={statusView.label} />
             </div>
 
             <p className="mt-0.5 text-xs text-zinc-500">
@@ -927,35 +818,26 @@ function RepairBookingCard({
           <MetaRow icon="engineering">
             {techName ? (
               <div className="flex items-center justify-between gap-3">
-                <span className="truncate font-medium text-zinc-900">
-                  {techName}
-                </span>
+                <span className="truncate font-medium text-zinc-900">{techName}</span>
 
                 {techPhone ? (
                   <a
                     href={`tel:${techPhone}`}
                     className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-semibold text-on-primary shadow-[0_6px_14px_-6px_rgba(200,16,46,0.6)] transition active:scale-95"
                   >
-                    <span className="material-symbols-outlined icon-filled text-[15px]">
-                      call
-                    </span>
+                    <span className="material-symbols-outlined icon-filled text-[15px]">call</span>
                     Call
                   </a>
                 ) : null}
               </div>
             ) : hasTechnicianAssigned ? (
-              <span className="text-zinc-500">
-                Master technician assigned
-              </span>
+              <span className="text-zinc-500">Master technician assigned</span>
             ) : booking.status === "CANCELLED" ? (
               <span className="text-zinc-500">No technician assigned</span>
-            ) : booking.status === "COMPLETED" ||
-              booking.status === "PAYMENT_COLLECTED" ? (
+            ) : booking.status === "COMPLETED" || booking.status === "PAYMENT_COLLECTED" ? (
               <span className="text-zinc-500">Technician details unavailable</span>
             ) : (
-              <span className="font-medium text-amber-700">
-                Awaiting assignment
-              </span>
+              <span className="font-medium text-amber-700">Awaiting assignment</span>
             )}
           </MetaRow>
 
@@ -985,24 +867,12 @@ function RepairBookingCard({
             {booking.addressData?.text}, {booking.addressData?.zip}
           </MetaRow>
 
-          <MetaRow
-            icon={
-              warranty && !warranty.isActive
-                ? "history"
-                : "verified_user"
-            }
-          >
+          <MetaRow icon={warranty && !warranty.isActive ? "history" : "verified_user"}>
             <span className="flex flex-wrap items-center gap-x-2">
-              <span
-                className={
-                  warranty?.isActive
-                    ? "font-medium text-green-700"
-                    : undefined
-                }
-              >
+              <span className={warranty?.isActive ? "font-medium text-green-700" : undefined}>
                 {warranty
-                  ? `Warranty ${warranty.label}`
-                  : `${booking.jobDetails?.warrantyPeriod || "60 Days"} Service warranty included`}
+                  ? `Labour warranty · ${booking.jobDetails?.warrantyPeriod || "60 Days"} · ${warranty.label}`
+                  : `${booking.jobDetails?.warrantyPeriod || "60 Days"} labour warranty included`}
               </span>
 
               <Link
@@ -1012,6 +882,22 @@ function RepairBookingCard({
                 Policy
               </Link>
             </span>
+            {partWarranties.length > 0 ? (
+              <div className="mt-1 basis-full space-y-1 text-xs text-zinc-600">
+                <p className="font-semibold text-zinc-700">Part warranties</p>
+                {partWarranties.map((part: any) => (
+                  <p key={part.usageId}>
+                    {part.partName}:{" "}
+                    {Number(part.warrantyMonths) > 0
+                      ? `${part.warrantyMonths}-month warranty`
+                      : "Part warranty"}
+                    {" · "}
+                    {part.covered ? "Active" : String(part.warrantyStatus || "NONE").toLowerCase()}
+                    {part.warrantyEnd ? ` · until ${formatDate(part.warrantyEnd)}` : ""}
+                  </p>
+                ))}
+              </div>
+            ) : null}
           </MetaRow>
         </div>
 
@@ -1026,9 +912,7 @@ function RepairBookingCard({
                   <div className="flex justify-between gap-3">
                     <span>Base service</span>
                     <span className="font-medium text-zinc-900">
-                      {formatInr(
-                        pricing.serviceTotal || pricing.estimatedAmount,
-                      )}
+                      {formatInr(pricing.serviceTotal)}
                     </span>
                   </div>
 
@@ -1073,38 +957,22 @@ function RepairBookingCard({
                       ) : null}
                       <div className="flex justify-between gap-3 text-zinc-500">
                         <span>Taxable value</span>
-                        <span>
-                          {formatInr(Number(booking.invoiceData?.taxableValue || 0))}
-                        </span>
+                        <span>{formatInr(Number(booking.invoiceData?.taxableValue || 0))}</span>
                       </div>
                       {Number(booking.invoiceData?.igstAmount) > 0 ? (
                         <div className="flex justify-between gap-3 text-zinc-500">
-                          <span>
-                            IGST {Number(booking.invoiceData?.taxPercent) || 18}%
-                          </span>
-                          <span>
-                            {formatInr(Number(booking.invoiceData?.igstAmount || 0))}
-                          </span>
+                          <span>IGST {Number(booking.invoiceData?.taxPercent) || 18}%</span>
+                          <span>{formatInr(Number(booking.invoiceData?.igstAmount || 0))}</span>
                         </div>
                       ) : (
                         <>
                           <div className="flex justify-between gap-3 text-zinc-500">
-                            <span>
-                              CGST{" "}
-                              {(Number(booking.invoiceData?.taxPercent) || 18) / 2}%
-                            </span>
-                            <span>
-                              {formatInr(Number(booking.invoiceData?.cgstAmount || 0))}
-                            </span>
+                            <span>CGST {(Number(booking.invoiceData?.taxPercent) || 18) / 2}%</span>
+                            <span>{formatInr(Number(booking.invoiceData?.cgstAmount || 0))}</span>
                           </div>
                           <div className="flex justify-between gap-3 text-zinc-500">
-                            <span>
-                              SGST{" "}
-                              {(Number(booking.invoiceData?.taxPercent) || 18) / 2}%
-                            </span>
-                            <span>
-                              {formatInr(Number(booking.invoiceData?.sgstAmount || 0))}
-                            </span>
+                            <span>SGST {(Number(booking.invoiceData?.taxPercent) || 18) / 2}%</span>
+                            <span>{formatInr(Number(booking.invoiceData?.sgstAmount || 0))}</span>
                           </div>
                         </>
                       )}
@@ -1125,9 +993,7 @@ function RepairBookingCard({
             {hasParts && (
               <div>
                 <Label icon="settings_suggest">
-                  {booking.isWarrantyClaim
-                    ? "Parts from original job"
-                    : "Parts installed"}
+                  {booking.isWarrantyClaim ? "Parts from original job" : "Parts installed"}
                 </Label>
 
                 <div className="divide-y divide-zinc-100">
@@ -1137,13 +1003,9 @@ function RepairBookingCard({
                       className="flex items-start justify-between gap-3 py-2 text-[13px] first:pt-0 last:pb-0"
                     >
                       <div className="min-w-0">
-                        <p className="font-medium text-zinc-900">
-                          {p.partName}
-                        </p>
+                        <p className="font-medium text-zinc-900">{p.partName}</p>
                         <p className="text-xs text-zinc-500">
-                          {p.serialNumber
-                            ? `Serial ${p.serialNumber}`
-                            : "No serial"}
+                          {p.serialNumber ? `Serial ${p.serialNumber}` : "No serial"}
                           {p.covered
                             ? " · still under warranty"
                             : p.warrantyStatus && p.warrantyStatus !== "NONE"
@@ -1161,12 +1023,9 @@ function RepairBookingCard({
                   ))}
                 </div>
 
-                {booking.isWarrantyClaim &&
-                (booking.installedParts?.length ?? 0) > 0 ? (
+                {booking.isWarrantyClaim && (booking.installedParts?.length ?? 0) > 0 ? (
                   <div className="mt-3 border-t border-zinc-100 pt-3">
-                    <Label icon="swap_horiz">
-                      Replacements on this claim
-                    </Label>
+                    <Label icon="swap_horiz">Replacements on this claim</Label>
 
                     <div className="divide-y divide-zinc-100">
                       {booking.installedParts.map((p: any) => (
@@ -1175,20 +1034,14 @@ function RepairBookingCard({
                           className="flex items-start justify-between gap-3 py-2 text-[13px] first:pt-0 last:pb-0"
                         >
                           <div className="min-w-0">
-                            <p className="font-medium text-zinc-900">
-                              {p.partName}
-                            </p>
+                            <p className="font-medium text-zinc-900">{p.partName}</p>
                             <p className="text-xs text-zinc-500">
-                              {p.serialNumber
-                                ? `Serial ${p.serialNumber}`
-                                : "No serial"}
+                              {p.serialNumber ? `Serial ${p.serialNumber}` : "No serial"}
                             </p>
                           </div>
 
                           <span className="shrink-0 rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-bold text-green-700">
-                            {p.warrantyCovered || p.cost === 0
-                              ? "No charge"
-                              : `₹${p.cost}`}
+                            {p.warrantyCovered || p.cost === 0 ? "No charge" : `₹${p.cost}`}
                           </span>
                         </div>
                       ))}
@@ -1211,18 +1064,14 @@ function RepairBookingCard({
       <div className="border-t border-primary/10 bg-primary/[0.04] px-4 py-3 md:px-5 md:py-4 lg:px-6">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold text-zinc-500">
-              {pricing.displayLabel} charge
-            </p>
+            <p className="text-[11px] font-semibold text-zinc-500">{pricing.displayLabel} charge</p>
 
             {showAmount ? (
               <p className="text-xl font-bold leading-tight text-primary">
                 {formatInr(displayAmount)}
               </p>
             ) : (
-              <p className="text-sm font-semibold leading-tight text-zinc-700">
-                Pending quote
-              </p>
+              <p className="text-sm font-semibold leading-tight text-zinc-700">Pending quote</p>
             )}
           </div>
 
@@ -1260,22 +1109,14 @@ function RepairBookingCard({
                 onClick={() => onClaimWarranty(booking._id)}
                 className={softBtn}
               >
-                <span className="material-symbols-outlined text-[17px]">
-                  medical_services
-                </span>
+                <span className="material-symbols-outlined text-[17px]">medical_services</span>
                 Claim warranty
               </button>
             )}
 
             {canBill && (
-              <button
-                type="button"
-                onClick={() => openRetailInvoice(booking)}
-                className={darkBtn}
-              >
-                <span className="material-symbols-outlined text-[17px]">
-                  description
-                </span>
+              <button type="button" onClick={() => openRetailInvoice(booking)} className={darkBtn}>
+                <span className="material-symbols-outlined text-[17px]">description</span>
                 Service bill
               </button>
             )}
@@ -1301,9 +1142,7 @@ function RepairBookingCard({
           />
         ) : token && canShowFeedback ? (
           <div className="mt-3 rounded-xl border border-zinc-200/80 bg-white p-3">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">
-              Feedback
-            </p>
+            <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-500">Feedback</p>
             <p className="mt-1 text-[13px] leading-relaxed text-zinc-600">
               You can rate your service and share comments after the technician completes the job.
             </p>
@@ -1328,9 +1167,7 @@ function BookingFeedbackPanel({
   const [savedFeedback, setSavedFeedback] = useState(existing);
   const [editing, setEditing] = useState(!existing);
   const [rating, setRating] = useState(existing?.rating || 0);
-  const [resolved, setResolved] = useState(
-    existing ? existing.resolved : true,
-  );
+  const [resolved, setResolved] = useState(existing ? existing.resolved : true);
   const [comment, setComment] = useState(existing?.comment || "");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{
@@ -1372,17 +1209,13 @@ function BookingFeedbackPanel({
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const text = Array.isArray(data.message)
-          ? data.message.join(" ")
-          : data.message;
+        const text = Array.isArray(data.message) ? data.message.join(" ") : data.message;
         throw new Error(text || "Could not save feedback.");
       }
 
       setMessage({
         tone: "success",
-        text: existing
-          ? "Feedback updated."
-          : "Thanks — your feedback was saved.",
+        text: existing ? "Feedback updated." : "Thanks — your feedback was saved.",
       });
       setSavedFeedback({
         rating: Number(data.rating) || rating,
@@ -1394,10 +1227,7 @@ function BookingFeedbackPanel({
     } catch (error) {
       setMessage({
         tone: "error",
-        text:
-          error instanceof Error
-            ? error.message
-            : "Could not save feedback.",
+        text: error instanceof Error ? error.message : "Could not save feedback.",
       });
     } finally {
       setSaving(false);
@@ -1423,9 +1253,12 @@ function BookingFeedbackPanel({
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-semibold text-zinc-900">Thanks for your feedback</p>
           <p className="mt-0.5 text-xs text-zinc-600">
-            You rated this service {savedFeedback.rating} out of 5 | Issue {savedFeedback.resolved ? "resolved" : "not resolved"}
+            You rated this service {savedFeedback.rating} out of 5 | Issue{" "}
+            {savedFeedback.resolved ? "resolved" : "not resolved"}
           </p>
-          {savedFeedback.comment && <p className="mt-1 truncate text-xs text-zinc-500">"{savedFeedback.comment}"</p>}
+          {savedFeedback.comment && (
+            <p className="mt-1 truncate text-xs text-zinc-500">"{savedFeedback.comment}"</p>
+          )}
         </div>
         <button
           type="button"
@@ -1446,7 +1279,9 @@ function BookingFeedbackPanel({
             {savedFeedback ? "Edit your feedback" : "How did we do?"}
           </p>
           <p className="mt-0.5 text-xs text-zinc-500">
-            {savedFeedback ? "Your current review stays until you save changes." : "Rate your service and share a quick note."}
+            {savedFeedback
+              ? "Your current review stays until you save changes."
+              : "Rate your service and share a quick note."}
           </p>
         </div>
       </div>
@@ -1472,9 +1307,7 @@ function BookingFeedbackPanel({
       </div>
 
       <fieldset className="mt-3">
-        <legend className="text-[12px] font-semibold text-zinc-700">
-          Was the issue resolved?
-        </legend>
+        <legend className="text-[12px] font-semibold text-zinc-700">Was the issue resolved?</legend>
         <div className="mt-1.5 flex gap-2">
           <button
             type="button"
@@ -1502,9 +1335,7 @@ function BookingFeedbackPanel({
       </fieldset>
 
       <label className="mt-3 block">
-        <span className="text-[12px] font-semibold text-zinc-700">
-          Comment (optional)
-        </span>
+        <span className="text-[12px] font-semibold text-zinc-700">Comment (optional)</span>
         <textarea
           value={comment}
           onChange={(event) => setComment(event.target.value)}
