@@ -4,7 +4,9 @@ import {
   cancelAdminPartRequest,
   consumeAdminPartRequest,
   denyAdminPartRequest,
+  handoverAdminPartRequest,
   issueAdminPartRequest,
+  listAdminPartQuarantine,
   listAdminPartRequests,
   returnAdminPartRequest,
 } from "./admin-part-requests-api";
@@ -38,6 +40,12 @@ describe("admin technician part request API", () => {
       condition: "DEFECTIVE",
       reason: "Cracked",
     });
+    await handoverAdminPartRequest("admin-token", "request-7", {
+      quantity: 2,
+      idempotencyKey: "handover-key",
+      rev: 0,
+    });
+    await listAdminPartQuarantine("admin-token", { page: 1, limit: 10 });
 
     const calls = fetchMock.mock.calls as Array<[string, RequestInit]>;
     expect(calls[0][0]).toMatch(
@@ -66,6 +74,14 @@ describe("admin technician part request API", () => {
       condition: "DEFECTIVE",
       reason: "Cracked",
     });
+    expect(calls[7][0]).toMatch(/\/api\/v1\/admin\/part-requests\/request-7\/handover$/);
+    expect(calls[7][1].method).toBe("PUT");
+    expect(JSON.parse(String(calls[7][1].body))).toEqual({
+      quantity: 2,
+      idempotencyKey: "handover-key",
+      rev: 0,
+    });
+    expect(calls[8][0]).toMatch(/\/api\/v1\/admin\/part-requests\/quarantine\?page=1&limit=10$/);
     for (const [, init] of calls)
       expect(new Headers(init.headers).get("Authorization")).toBe("Bearer admin-token");
   });

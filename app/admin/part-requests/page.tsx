@@ -9,15 +9,26 @@ import {
   cancelAdminPartRequest,
   consumeAdminPartRequest,
   denyAdminPartRequest,
+  handoverAdminPartRequest,
   issueAdminPartRequest,
+  listAdminPartQuarantine,
   listAdminPartRequests,
   returnAdminPartRequest,
 } from "@/app/lib/admin-part-requests-api";
-import type { TechnicianPartRequest, TechnicianPartRequestStatus } from "@/app/types/technician";
+import type {
+  InventoryPart,
+  TechnicianPartRequest,
+  TechnicianPartRequestStatus,
+} from "@/app/types/technician";
 
 const PAGE_SIZE = 20;
 type ReviewAction = "APPROVE" | "DENY" | "CANCEL";
-type StockAction = "ISSUE" | "CONSUME" | "RETURN_UNUSED" | "RETURN_DEFECTIVE";
+type StockAction =
+  | "ISSUE"
+  | "HANDOVER"
+  | "CONSUME"
+  | "RETURN_UNUSED"
+  | "RETURN_DEFECTIVE";
 
 function refId(value: string | { _id: string }): string {
   return typeof value === "string" ? value : value._id;
@@ -96,20 +107,27 @@ export default function AdminPartRequestsPage() {
   const [reason, setReason] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [pendingKeys, setPendingKeys] = useState<Record<string, string>>({});
+  const [quarantine, setQuarantine] = useState<
+    Array<InventoryPart & { quarantinedStock?: number }>
+  >([]);
 
   const load = useCallback(async () => {
     if (!token) return;
     setLoading(true);
     setError("");
     try {
-      const response = await listAdminPartRequests(token, {
-        status,
-        page,
-        limit: PAGE_SIZE,
-      });
+      const [response, bucket] = await Promise.all([
+        listAdminPartRequests(token, {
+          status,
+          page,
+          limit: PAGE_SIZE,
+        }),
+        listAdminPartQuarantine(token, { page: 1, limit: 20 }),
+      ]);
       setData(response.data);
       setTotal(response.total);
       setTotalPages(Math.max(1, response.totalPages));
+      setQuarantine(bucket.data || []);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -133,7 +151,9 @@ export default function AdminPartRequestsPage() {
 
   const openStock = (request: TechnicianPartRequest, action: StockAction) => {
     const max =
-      action === "ISSUE" ? remainingToIssue(request) : outstandingIssued(request);
+      action === "ISSUE" || action === "HANDOVER"
+        ? remainingToIssue(request)
+        : outstandingIssued(request);
     setQuantity(String(Math.max(1, max)));
     setReason("");
     setStock({ request, action });
@@ -181,7 +201,7 @@ export default function AdminPartRequestsPage() {
     if (!token || !stock) return;
     const amount = Number(quantity);
     const max =
-      stock.action === "ISSUE"
+      stock.action === "ISSUE" || stock.action === "HANDOVER"
         ? remainingToIssue(stock.request)
         : outstandingIssued(stock.request);
     if (!Number.isInteger(amount) || amount < 1 || amount > max) {
@@ -206,6 +226,15 @@ export default function AdminPartRequestsPage() {
           idempotencyKey,
         });
         setNotice(`Issued ${amount} unit(s) of ${partName(stock.request)}.`);
+      } else if (stock.action === "HANDOVER") {
+        await handoverAdminPartRequest(token, stock.request._id, {
+          quantity: amount,
+          idempotencyKey,
+          rev: Number((stock.request as { rev?: number }).rev) || 0,
+        });
+        setNotice(
+          `Storekeeper handover issued ${amount} unit(s) of ${partName(stock.request)}.`,
+        );
       } else if (stock.action === "CONSUME") {
         await consumeAdminPartRequest(token, stock.request._id, {
           quantity: amount,
@@ -260,11 +289,13 @@ export default function AdminPartRequestsPage() {
     : stock
       ? stock.action === "ISSUE"
         ? "Issue reserved stock?"
-        : stock.action === "CONSUME"
-          ? "Record parts used?"
-          : stock.action === "RETURN_UNUSED"
-            ? "Return unused parts?"
-            : "Quarantine defective parts?"
+        : stock.action === "HANDOVER"
+          ? "Storekeeper handover?"
+          : stock.action === "CONSUME"
+            ? "Record parts used?"
+            : stock.action === "RETURN_UNUSED"
+              ? "Return unused parts?"
+              : "Quarantine defective parts?"
       : "Confirm action";
   const actionDescription = confirm
     ? confirm.action === "APPROVE"
@@ -275,11 +306,13 @@ export default function AdminPartRequestsPage() {
     : stock
       ? stock.action === "ISSUE"
         ? `Issue up to ${remainingToIssue(stock.request)} approved unit(s) of ${partName(stock.request)} to the staff technician.`
-        : stock.action === "CONSUME"
-          ? `Mark issued units of ${partName(stock.request)} as installed on the job (${outstandingIssued(stock.request)} still outstanding).`
-          : stock.action === "RETURN_UNUSED"
-            ? `Return unused issued units of ${partName(stock.request)} to saleable stock.`
-            : `Move defective issued units of ${partName(stock.request)} to quarantine (not saleable).`
+        : stock.action === "HANDOVER"
+          ? `Confirm storekeeper custody and issue up to ${remainingToIssue(stock.request)} unit(s) of ${partName(stock.request)}. Records handoverConfirmedBy and bumps rev.`
+          : stock.action === "CONSUME"
+            ? `Mark issued units of ${partName(stock.request)} as installed on the job (${outstandingIssued(stock.request)} still outstanding).`
+            : stock.action === "RETURN_UNUSED"
+              ? `Return unused issued units of ${partName(stock.request)} to saleable stock.`
+              : `Move defective issued units of ${partName(stock.request)} to quarantine (not saleable).`
       : "Update this technician part request.";
 
   return (
@@ -534,13 +567,22 @@ export default function AdminPartRequestsPage() {
                             </>
                           )}
                           {toIssue > 0 && (
-                            <button
-                              className="admin-btn admin-btn-primary admin-btn-sm"
-                              disabled={busy}
-                              onClick={() => openStock(request, "ISSUE")}
-                            >
-                              Issue
-                            </button>
+                            <>
+                              <button
+                                className="admin-btn admin-btn-primary admin-btn-sm"
+                                disabled={busy}
+                                onClick={() => openStock(request, "HANDOVER")}
+                              >
+                                Handover
+                              </button>
+                              <button
+                                className="admin-btn admin-btn-secondary admin-btn-sm"
+                                disabled={busy}
+                                onClick={() => openStock(request, "ISSUE")}
+                              >
+                                Issue
+                              </button>
+                            </>
                           )}
                           {outstanding > 0 && (
                             <>
@@ -628,6 +670,43 @@ export default function AdminPartRequestsPage() {
         )}
       </section>
 
+      <section className="admin-card" style={{ padding: 16 }}>
+        <h3 style={{ fontSize: 16, fontWeight: 750, marginBottom: 8 }}>
+          Quarantine bucket
+        </h3>
+        <p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginBottom: 12 }}>
+          Defective returns stay here — not saleable until disposition.
+        </p>
+        {quarantine.length === 0 ? (
+          <p style={{ fontSize: 13, color: "var(--admin-text-muted)" }}>
+            No quarantined stock.
+          </p>
+        ) : (
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Part</th>
+                  <th>SKU</th>
+                  <th>Saleable</th>
+                  <th>Quarantined</th>
+                </tr>
+              </thead>
+              <tbody>
+                {quarantine.map((part) => (
+                  <tr key={part._id}>
+                    <td>{part.name}</td>
+                    <td>{part.sku || part.partNumber || "—"}</td>
+                    <td>{Number(part.stock || 0)}</td>
+                    <td>{Number(part.quarantinedStock || 0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       <ConfirmActionDialog
         open={Boolean(confirm)}
         title={actionTitle}
@@ -670,11 +749,13 @@ export default function AdminPartRequestsPage() {
         confirmLabel={
           stock?.action === "ISSUE"
             ? "Issue stock"
-            : stock?.action === "CONSUME"
-              ? "Record used"
-              : stock?.action === "RETURN_UNUSED"
-                ? "Return to stock"
-                : "Move to quarantine"
+            : stock?.action === "HANDOVER"
+              ? "Confirm handover"
+              : stock?.action === "CONSUME"
+                ? "Record used"
+                : stock?.action === "RETURN_UNUSED"
+                  ? "Return to stock"
+                  : "Move to quarantine"
         }
         busy={busy}
         destructive={stock?.action === "RETURN_DEFECTIVE"}

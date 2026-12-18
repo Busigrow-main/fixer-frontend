@@ -168,6 +168,9 @@ export interface TechnicianPartRequest {
   defectiveReturnedQuantity: number;
   status: TechnicianPartRequestStatus;
   idempotencyKey: string;
+  rev?: number;
+  handoverConfirmedBy?: Identifier;
+  handoverConfirmedAt?: string;
   createdAt?: string;
   reviewedAt?: string;
   events: Array<{ action: string; quantity?: number; actorRole: "ADMIN" | "TECHNICIAN"; actorId: Identifier; reason?: string; occurredAt: string }>;
