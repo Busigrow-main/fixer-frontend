@@ -24,6 +24,8 @@ interface RecentItem {
 interface RevenueBucket {
   collections: number;
   customerTotal: number;
+  taxAmount?: number;
+  customerTotalExTax?: number;
   fixxerNet: number;
   technicianNet: number;
 }
@@ -51,6 +53,8 @@ interface DashboardStats {
       bookingId: string;
       collectedAt: string;
       customerTotal: number;
+      taxAmount?: number;
+      customerTotalExTax?: number;
       fixxerNet: number;
       technicianNet: number;
       paymentMethod?: string;
@@ -766,7 +770,11 @@ export default function AdminDashboardPage() {
                     <dd className="dash-money-main dash-num">{inr(bucket.fixxerNet)}</dd>
                     <dd className="dash-money-sub dash-num">
                       {bucket.collections} {bucket.collections === 1 ? "job" : "jobs"} ·{" "}
-                      {inr(bucket.customerTotal)} collected
+                      {inr(bucket.customerTotal)} collected with GST
+                    </dd>
+                    <dd className="dash-money-sub dash-num">
+                      {inr(bucket.customerTotalExTax ?? bucket.customerTotal)} without GST ·{" "}
+                      {inr(bucket.taxAmount ?? 0)} GST
                     </dd>
                   </div>
                 ))}
@@ -780,7 +788,10 @@ export default function AdminDashboardPage() {
                         <th scope="col">Job</th>
                         <th scope="col">When</th>
                         <th scope="col" className="num">
-                          Paid
+                          Paid (with GST)
+                        </th>
+                        <th scope="col" className="num">
+                          Without GST
                         </th>
                         <th scope="col" className="num">
                           Fixxer
@@ -800,6 +811,7 @@ export default function AdminDashboardPage() {
                           </td>
                           <td className="muted">{shortDate(row.collectedAt)}</td>
                           <td className="num">{inr(row.customerTotal)}</td>
+                          <td className="num">{inr(row.customerTotalExTax ?? row.customerTotal)}</td>
                           <td className="num strong">{inr(row.fixxerNet)}</td>
                           <td className="num">{inr(row.technicianNet)}</td>
                         </tr>

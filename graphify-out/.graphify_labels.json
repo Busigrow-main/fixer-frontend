@@ -1,5 +1,4 @@
 {
-  "0": "admin-schedule.ts",
   "1": "ShopNavbar.tsx",
   "2": "lucide-react",
   "3": "ApplianceDetail.tsx",
@@ -37,11 +36,8 @@
   "42": "ShopPartHelpForm.tsx",
   "43": "appliance-mappings/page.tsx",
   "44": "feedback/page.tsx",
-  "45": "ACSpecsTable.tsx",
   "46": "scripts",
-  "47": "ops/page.tsx",
   "49": "LeadFormModal.tsx",
-  "50": "technicians/[id]/page.tsx",
   "51": "ComingSoonPage.tsx",
   "52": "cloudinary.ts",
   "53": "parseDescriptionFeatures.ts",

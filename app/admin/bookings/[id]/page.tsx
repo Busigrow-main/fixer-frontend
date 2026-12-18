@@ -1705,8 +1705,11 @@ export default function BookingDetailPage() {
 
               {(() => {
                 const gst = readServiceInvoiceGst(booking.invoiceData);
-                const taxable =
-                  Number(serviceFee || 0) +
+                // Taxable value comes from the invoice snapshot: GST is extracted from the
+                // GST-inclusive service price and added on top of spare parts.
+                const taxable = booking.invoiceData?.taxableValue != null
+                  ? Number(booking.invoiceData.taxableValue)
+                  : Number(serviceFee || 0) +
                   additionalCharges.reduce((sum, c) => sum + (Number(c.amount) || 0), 0) +
                   Number(booking.invoiceData?.partsTotal || 0);
                 const grand =
@@ -1718,7 +1721,7 @@ export default function BookingDetailPage() {
                 return (
                   <>
                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginTop: 8 }}>
-                      <span style={{ color: "var(--admin-text-dim)" }}>Taxable (pre-GST)</span>
+                      <span style={{ color: "var(--admin-text-dim)" }}>Taxable value</span>
                       <span style={{ fontWeight: 600 }}>{formatInr(taxable)}</span>
                     </div>
                     {gst && gst.taxAmount > 0 && (
@@ -1731,17 +1734,17 @@ export default function BookingDetailPage() {
                         )}
                         {gst.igstAmount > 0 ? (
                           <div style={{ display: "flex", justifyContent: "space-between" }}>
-                            <span style={{ color: "var(--admin-text-dim)" }}>IGST {gst.taxPercent}% (added)</span>
+                            <span style={{ color: "var(--admin-text-dim)" }}>IGST {gst.taxPercent}%</span>
                             <span style={{ fontWeight: 600 }}>{formatInr(gst.igstAmount)}</span>
                           </div>
                         ) : (
                           <>
                             <div style={{ display: "flex", justifyContent: "space-between" }}>
-                              <span style={{ color: "var(--admin-text-dim)" }}>CGST {gst.taxPercent / 2}% (added)</span>
+                              <span style={{ color: "var(--admin-text-dim)" }}>CGST {gst.taxPercent / 2}%</span>
                               <span style={{ fontWeight: 600 }}>{formatInr(gst.cgstAmount)}</span>
                             </div>
                             <div style={{ display: "flex", justifyContent: "space-between" }}>
-                              <span style={{ color: "var(--admin-text-dim)" }}>SGST {gst.taxPercent / 2}% (added)</span>
+                              <span style={{ color: "var(--admin-text-dim)" }}>SGST {gst.taxPercent / 2}%</span>
                               <span style={{ fontWeight: 600 }}>{formatInr(gst.sgstAmount)}</span>
                             </div>
                           </>
@@ -1753,7 +1756,7 @@ export default function BookingDetailPage() {
                       <span style={{ color: "var(--admin-primary)" }}>{formatInr(grand)}</span>
                     </div>
                     <div style={{ fontSize: 11, color: "var(--admin-text-dim)" }}>
-                      Service + parts are pre-GST. {gst?.taxPercent || 18}% GST is added on top (unlike shop prices).
+                      Service prices include GST. GST on spare parts is added on top.
                     </div>
                   </>
                 );
@@ -1766,15 +1769,15 @@ export default function BookingDetailPage() {
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                     <span style={{ color: 'var(--admin-text-dim)' }}>Customer billed</span>
-                    <span style={{ fontWeight: 600 }}>₹{booking.technicianSettlement.customerTotal ?? booking.invoiceData?.totalAmount ?? 0}</span>
+                    <span style={{ fontWeight: 600 }}>₹{booking.invoiceData?.totalAmount ?? booking.technicianSettlement.customerTotal ?? 0}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <span style={{ color: 'var(--admin-text-dim)' }}>Base service charge (to technician)</span>
-                    <span style={{ fontWeight: 600 }}>₹{(Number(booking.technicianSettlement.labour) || 0) - (Number(booking.technicianSettlement.additionalTotal) || 0)}</span>
+                    <span style={{ color: 'var(--admin-text-dim)' }}>Service + other charges, before GST (to technician)</span>
+                    <span style={{ fontWeight: 600 }}>₹{booking.technicianSettlement.labour || 0}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <span style={{ color: 'var(--admin-text-dim)' }}>Other charges (to technician)</span>
-                    <span style={{ fontWeight: 600 }}>₹{booking.technicianSettlement.additionalTotal || 0}</span>
+                    <span style={{ color: 'var(--admin-text-dim)' }}>GST inside service charges (to government)</span>
+                    <span style={{ fontWeight: 600 }}>₹{booking.technicianSettlement.labourGst || 0}</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                     <span style={{ color: 'var(--admin-text-dim)' }}>Inventory parts (10% commission)</span>

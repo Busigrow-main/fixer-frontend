@@ -1114,7 +1114,7 @@ function RepairBookingCard({
 
                 <p className="mt-2 text-xs leading-relaxed text-zinc-500">
                   {pricing.isFinal
-                    ? "Final amount after approved work. Service charges are pre-GST; GST is added on top."
+                    ? "Final amount after approved work. Service prices include GST. GST on spare parts is added on top."
                     : pricing.hasExtras
                       ? "Includes approved parts or extras. Final bill available after job close."
                       : "Base estimate includes visit. Parts or extra repairs are confirmed before charge."}
