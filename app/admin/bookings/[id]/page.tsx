@@ -575,6 +575,34 @@ export default function BookingDetailPage() {
     }
   };
 
+  // Same path as the technician app: receipt, paid status and earnings in one transaction.
+  const handleRecordCash = async () => {
+    const amount = Number(booking?.invoiceData?.totalAmount || 0);
+    if (
+      !window.confirm(`Record ${formatInr(amount)} received in cash? This cannot be undone here.`)
+    )
+      return;
+    setUpdating(true);
+    try {
+      const res = await fetch(`${API}/admin/bookings/${id}/receipts`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ method: "CASH", amount }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.message || "Could not record the cash payment.");
+        return;
+      }
+      fetchBookingInfo();
+    } catch (err) {
+      console.error(err);
+      alert("Could not record the cash payment.");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   const handleUpdateServiceProperties = async (props: any) => {
     setUpdating(true);
     try {
@@ -1883,10 +1911,28 @@ export default function BookingDetailPage() {
                 disabled={updating || booking.isBilled}
               >
                 <option value="UNPAID">PENDING</option>
-                <option value="PAID_CASH">PAID (CASH)</option>
-                <option value="PAID_ONLINE">PAID (ONLINE)</option>
+                {/* Paid is set only by recording a payment, so a receipt and earnings always exist. */}
+                <option value="PAID_CASH" disabled>
+                  PAID (CASH)
+                </option>
+                <option value="PAID_ONLINE" disabled>
+                  PAID (ONLINE)
+                </option>
                 <option value="WARRANTY_SERVICE">WARRANTY SERVICE</option>
               </select>
+              {serviceProperties.paymentStatus === "UNPAID" &&
+                Number(booking.invoiceData?.totalAmount || 0) > 0 &&
+                (booking.technicianId?._id || booking.technicianId) && (
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-primary"
+                    style={{ marginTop: 8, width: "100%" }}
+                    disabled={updating}
+                    onClick={() => void handleRecordCash()}
+                  >
+                    Record cash payment ({formatInr(Number(booking.invoiceData.totalAmount))})
+                  </button>
+                )}
             </div>
 
             <div style={{ marginBottom: 16 }}>
