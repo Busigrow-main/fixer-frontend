@@ -658,9 +658,7 @@ export default function BookingDetailPage() {
   const currentIsFixxerStaff = isFixxerStaff(currentTechnician || booking.technicianId);
   const runningJob = isRunningJob(booking.status);
   const assignmentBlocked = booking.isBilled || isAssignBlockedStatus(booking.status);
-  const partnerTechnicians = filterAssignableTechnicians(technicians, currentTechnicianId).filter(
-    (technician) => !isFixxerStaff(technician),
-  );
+  const partnerTechnicians = filterAssignableTechnicians(technicians, currentTechnicianId);
   const sheetLocked = Boolean(booking.sheetLockedAt);
   const sheetReadOnly = Boolean(booking.isBilled || liveFromTech || sheetLocked);
   const lastSheetUpdate = booking.jobSheetUpdatedAt
@@ -2191,8 +2189,8 @@ export default function BookingDetailPage() {
                   key={charge._id || `charge-${idx}`}
                   style={{
                     display: "grid",
-                    gridTemplateColumns: "1fr 100px 32px",
-                    gap: 12,
+                    gridTemplateColumns: "minmax(120px, 1fr) 90px 78px 120px 32px",
+                    gap: 8,
                     alignItems: "center",
                   }}
                 >
@@ -2219,6 +2217,37 @@ export default function BookingDetailPage() {
                     }}
                     disabled={sheetReadOnly}
                   />
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step="0.01"
+                    className="admin-input"
+                    style={{ height: 32, padding: "4px 8px", textAlign: "right" }}
+                    value={charge.taxPercent ?? ""}
+                    placeholder="GST %"
+                    aria-label="Additional charge GST rate"
+                    onChange={(e) => {
+                      const newCharges = [...additionalCharges];
+                      newCharges[idx].taxPercent =
+                        e.target.value === "" ? undefined : Number(e.target.value);
+                      setAdditionalCharges(newCharges);
+                    }}
+                    disabled={sheetReadOnly}
+                  />
+                  <input
+                    className="admin-input"
+                    style={{ height: 32, padding: "4px 8px" }}
+                    value={charge.sacCode || ""}
+                    placeholder="Verified SAC"
+                    aria-label="Additional charge SAC code"
+                    onChange={(e) => {
+                      const newCharges = [...additionalCharges];
+                      newCharges[idx].sacCode = e.target.value.toUpperCase();
+                      setAdditionalCharges(newCharges);
+                    }}
+                    disabled={sheetReadOnly}
+                  />
                   {!sheetReadOnly && (
                     <button
                       className="admin-btn admin-btn-ghost admin-btn-sm"
@@ -2238,7 +2267,10 @@ export default function BookingDetailPage() {
                   className="admin-btn admin-btn-ghost admin-btn-sm"
                   style={{ fontSize: 11, alignSelf: "flex-start" }}
                   onClick={() =>
-                    setAdditionalCharges([...additionalCharges, { label: "New Charge", amount: 0 }])
+                    setAdditionalCharges([
+                      ...additionalCharges,
+                      { label: "New Charge", amount: 0, taxPercent: undefined, sacCode: "" },
+                    ])
                   }
                 >
                   + Add Other Charge
@@ -2316,6 +2348,13 @@ export default function BookingDetailPage() {
                     : Number(serviceFee || 0) +
                       additionalCharges.reduce((sum, c) => sum + (Number(c.amount) || 0), 0) +
                       Number(booking.invoiceData?.partsTotal || 0);
+                // Mixed bills (service + parts) have no bill-level priceMode.
+                const taxTreatment =
+                  booking.invoiceData?.priceMode === "EXCLUSIVE"
+                    ? "added"
+                    : booking.invoiceData?.priceMode === "INCLUSIVE"
+                      ? "included"
+                      : "included on service, added on parts";
                 const grand =
                   booking.invoiceData?.totalAmount != null &&
                   Number(booking.invoiceData.taxAmount) > 0
@@ -2352,28 +2391,39 @@ export default function BookingDetailPage() {
                             <span style={{ fontWeight: 600 }}>{gst.sacCode}</span>
                           </div>
                         )}
-                        {gst.igstAmount > 0 ? (
+                        {gst.supplyType === "INTER" ? (
                           <div style={{ display: "flex", justifyContent: "space-between" }}>
                             <span style={{ color: "var(--admin-text-dim)" }}>
-                              IGST {gst.taxPercent}%
+                              IGST{gst.taxPercent == null ? "" : ` ${gst.taxPercent}%`}
                             </span>
                             <span style={{ fontWeight: 600 }}>{formatInr(gst.igstAmount)}</span>
                           </div>
-                        ) : (
+                        ) : gst.supplyType === "INTRA" ? (
                           <>
                             <div style={{ display: "flex", justifyContent: "space-between" }}>
                               <span style={{ color: "var(--admin-text-dim)" }}>
-                                CGST {gst.taxPercent / 2}%
+                                CGST{gst.taxPercent == null ? "" : ` ${gst.taxPercent / 2}%`}
                               </span>
                               <span style={{ fontWeight: 600 }}>{formatInr(gst.cgstAmount)}</span>
                             </div>
                             <div style={{ display: "flex", justifyContent: "space-between" }}>
                               <span style={{ color: "var(--admin-text-dim)" }}>
-                                SGST {gst.taxPercent / 2}%
+                                SGST{gst.taxPercent == null ? "" : ` ${gst.taxPercent / 2}%`}
                               </span>
                               <span style={{ fontWeight: 600 }}>{formatInr(gst.sgstAmount)}</span>
                             </div>
                           </>
+                        ) : (
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              color: "#a16207",
+                            }}
+                          >
+                            <span>GST {taxTreatment} · supply type pending</span>
+                            <span style={{ fontWeight: 600 }}>{formatInr(gst.taxAmount)}</span>
+                          </div>
                         )}
                       </div>
                     )}
@@ -2394,6 +2444,62 @@ export default function BookingDetailPage() {
                     <div style={{ fontSize: 11, color: "var(--admin-text-dim)" }}>
                       Service prices include GST. GST on spare parts is added on top.
                     </div>
+                    {booking.invoiceData?.taxConfigurationComplete === false && (
+                      <div style={{ fontSize: 11, color: "#a16207" }}>
+                        GST rate, HSN/SAC, or place-of-supply configuration is pending for some
+                        lines.
+                      </div>
+                    )}
+                    {!!booking.invoiceData?.lineItems?.length && (
+                      <div
+                        style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}
+                      >
+                        {(booking.invoiceData.lineItems as any[]).map((line, index) => (
+                          <div
+                            key={`${line.description}-${index}`}
+                            style={{
+                              borderTop: "1px solid var(--admin-border)",
+                              paddingTop: 6,
+                              fontSize: 12,
+                            }}
+                          >
+                            <div
+                              style={{ display: "flex", justifyContent: "space-between", gap: 8 }}
+                            >
+                              <span>
+                                {line.description} · Qty {line.quantity}
+                              </span>
+                              <strong>
+                                {formatInr(Number(line.grossAmount ?? line.amount) || 0)}
+                              </strong>
+                            </div>
+                            {line.taxableAmount == null ? (
+                              <div style={{ color: "#a16207" }}>
+                                GST details pending verified rate and HSN/SAC configuration.
+                              </div>
+                            ) : (
+                              <div style={{ color: "var(--admin-text-dim)" }}>
+                                Taxable {formatInr(Number(line.taxableAmount) || 0)}
+                                {line.supplyType === "INTER" || Number(line.igstAmount) > 0
+                                  ? ` · IGST ${formatInr(Number(line.igstAmount))} ${line.priceMode === "EXCLUSIVE" ? "added" : "included"}`
+                                  : (line.supplyType === "INTRA" ||
+                                        booking.invoiceData?.supplyType === "INTRA") &&
+                                      Number(line.taxAmount) > 0
+                                    ? ` · CGST ${formatInr(Number(line.cgstAmount))} + SGST ${formatInr(Number(line.sgstAmount))} ${line.priceMode === "EXCLUSIVE" ? "added" : "included"}`
+                                    : Number(line.taxAmount) > 0
+                                      ? ` · GST ${line.priceMode === "EXCLUSIVE" ? "added" : "included"} ${formatInr(Number(line.taxAmount))}; supply type pending`
+                                      : " · GST 0.00"}
+                              </div>
+                            )}
+                            {line.classificationCode ? (
+                              <div style={{ color: "var(--admin-text-dim)" }}>
+                                {line.classificationType || "HSN/SAC"} {line.classificationCode}
+                              </div>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </>
                 );
               })()}

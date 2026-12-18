@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/app/context/AuthContext";
+import { API_URL } from "@/app/config";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api/v1";
 const STATUSES = ["ALL", "PENDING", "QUOTED", "ACCEPTED", "DECLINED", "CANCELLED", "CONVERTED"];
 
 type HelpRequest = {
@@ -44,7 +44,7 @@ export default function AdminPartHelpPage() {
     try {
       const params = new URLSearchParams({ page: String(page), limit: "20" });
       if (status !== "ALL") params.set("status", status);
-      const res = await fetch(`${API}/admin/shop-part-help?${params}`, {
+      const res = await fetch(`${API_URL}/admin/shop-part-help?${params}`, {
         headers: { Authorization: "Bearer " + token },
       });
       if (!res.ok) throw new Error("Could not load part help requests.");
@@ -62,7 +62,7 @@ export default function AdminPartHelpPage() {
 
   useEffect(() => {
     if (!token) return;
-    fetch(`${API}/spare-parts?limit=100`, {
+    fetch(`${API_URL}/spare-parts?limit=100`, {
       headers: { Authorization: "Bearer " + token },
     })
       .then((res) => res.json())
@@ -88,7 +88,7 @@ export default function AdminPartHelpPage() {
     setSaving(true);
     setMessage("");
     try {
-      const res = await fetch(`${API}/admin/shop-part-help/${selected._id}/quote`, {
+      const res = await fetch(`${API_URL}/admin/shop-part-help/${selected._id}/quote`, {
         method: "PUT",
         headers: {
           Authorization: "Bearer " + token,
@@ -119,9 +119,9 @@ export default function AdminPartHelpPage() {
     <div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24, gap: 12, flexWrap: "wrap" }}>
         <div>
-          <h2 style={{ fontSize: 22, fontWeight: 800 }}>Part Help Requests</h2>
+          <h2 style={{ fontSize: 22, fontWeight: 800 }}>Customer Part Help Requests</h2>
           <p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginTop: 4 }}>
-            Customers who need help identifying or sourcing a spare part.
+            Customers ask us to identify or source a spare part. Review the request and send a quote; accepting it creates a customer shop order.
           </p>
         </div>
         <Link href="/admin/spare-parts" className="admin-btn admin-btn-secondary admin-btn-sm">

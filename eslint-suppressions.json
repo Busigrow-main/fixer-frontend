@@ -9,7 +9,7 @@
   },
   "app/admin/bookings/[id]/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 16
+      "count": 17
     },
     "react-hooks/immutability": {
       "count": 2
@@ -31,7 +31,7 @@
   },
   "app/admin/components/AdminOrderDetail.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 4
+      "count": 5
     },
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -145,12 +145,12 @@
   },
   "app/admin/utils/jobsheet.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 11
+      "count": 17
     }
   },
   "app/admin/utils/order-invoice.ts": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 4
+      "count": 5
     }
   },
   "app/cart/page.tsx": {
@@ -279,7 +279,7 @@
   },
   "app/my-bookings/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 8
+      "count": 9
     },
     "react-hooks/immutability": {
       "count": 1

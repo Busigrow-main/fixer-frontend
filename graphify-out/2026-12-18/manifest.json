@@ -78,10 +78,10 @@
     "semantic_hash": "7cda25acb288e6f207c3827838adf79b"
   },
   "app/admin/login/page.tsx": {
-    "mtime": 1792835965.0518634,
-    "seen": 1795686216.5538502,
-    "ast_hash": "5653c39c6f83f0a04e7a9b4b70802259",
-    "semantic_hash": "5653c39c6f83f0a04e7a9b4b70802259"
+    "mtime": 1797588521.9371703,
+    "seen": 1797588565.000628,
+    "ast_hash": "19a31085ac98f34b1c4e9eda111c270b",
+    "semantic_hash": ""
   },
   "app/admin/offers/page.tsx": {
     "mtime": 1795686717.8253171,
@@ -360,16 +360,16 @@
     "semantic_hash": "94a1c576e39f7ac9af5b2ab2019b80ed"
   },
   "app/components/SocialProofSection.tsx": {
-    "mtime": 1792911581.5842674,
-    "seen": 1795686216.553875,
-    "ast_hash": "9e81d4e924de3f027115ba36b661112f",
-    "semantic_hash": "9e81d4e924de3f027115ba36b661112f"
+    "mtime": 1797588521.9386725,
+    "seen": 1797588565.000677,
+    "ast_hash": "8251cf4c99cfd2735d14db0dde0b28c5",
+    "semantic_hash": ""
   },
   "app/components/SparePartsEnquiryForm.tsx": {
-    "mtime": 1792835965.0558267,
-    "seen": 1795686216.553875,
-    "ast_hash": "592b17cdf87a335715f6ae9aaf6bbbad",
-    "semantic_hash": "592b17cdf87a335715f6ae9aaf6bbbad"
+    "mtime": 1797588521.9380198,
+    "seen": 1797588565.0006778,
+    "ast_hash": "606d3186742292521d958cc4f878012d",
+    "semantic_hash": ""
   },
   "app/components/SparePartsFilter.tsx": {
     "mtime": 1792844737.571989,
@@ -672,10 +672,10 @@
     "semantic_hash": "790f7359b7be12d2ead8a29de3fba851"
   },
   "app/components/shop/detail/RelatedParts.tsx": {
-    "mtime": 1793284923.2749906,
-    "seen": 1795686216.5539021,
-    "ast_hash": "777c163b7e35d5ea65abb76612273562",
-    "semantic_hash": "777c163b7e35d5ea65abb76612273562"
+    "mtime": 1797588521.9376748,
+    "seen": 1797588565.000724,
+    "ast_hash": "53b49a51dda3714807d5263433f6ba4a",
+    "semantic_hash": ""
   },
   "app/components/shop/detail/SparePartDetail.tsx": {
     "mtime": 1795940209.7254856,
@@ -1032,9 +1032,9 @@
     "semantic_hash": "f3d11d4c7cc222e811058c19009ada3b"
   },
   "app/my-bookings/page.tsx": {
-    "mtime": 1797586740.3156385,
-    "seen": 1797586763.532663,
-    "ast_hash": "c987a868d765cf2170a3ab7347d12f1e",
+    "mtime": 1797588521.938379,
+    "seen": 1797588565.000793,
+    "ast_hash": "efc93f666f39b8ca9a4697026a6c593c",
     "semantic_hash": ""
   },
   "app/orders/[id]/page.tsx": {
@@ -1398,9 +1398,9 @@
     "semantic_hash": ""
   },
   "eslint-suppressions.json": {
-    "mtime": 1797586721.507476,
-    "seen": 1797586763.532691,
-    "ast_hash": "d678b06df580a3cfe919256472cdec42",
+    "mtime": 1797588532.209895,
+    "seen": 1797588565.0008278,
+    "ast_hash": "f7de45446b1e582bd3e9ed3663e23a13",
     "semantic_hash": ""
   },
   "scripts/quality-checks.sh": {
@@ -1635,6 +1635,12 @@
     "mtime": 1797586657.8545961,
     "seen": 1797586763.5326889,
     "ast_hash": "8fbf28f30161a652ae55514a1696f3ba",
+    "semantic_hash": ""
+  },
+  "image-types.d.ts": {
+    "mtime": 1797587072.1343215,
+    "seen": 1797588565.00083,
+    "ast_hash": "5885753db58073fa2f4d3e272df2b9bd",
     "semantic_hash": ""
   },
   "package-lock.json": {

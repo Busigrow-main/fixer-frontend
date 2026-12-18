@@ -162,6 +162,7 @@ export function ACProductCardMobile({
               </span>
             ) : null}
           </div>
+          <p className="mt-1 text-[9px] text-slate-500">Price inclusive of GST</p>
         </div>
 
         {/* Service reassurance */}

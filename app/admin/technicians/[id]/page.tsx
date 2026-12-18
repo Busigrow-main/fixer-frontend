@@ -4,8 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
 import Link from "next/link";
-
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api/v1";
+import { API_URL } from "@/app/config";
 
 function verificationBadgeClass(status?: string) {
   switch (status) {
@@ -45,6 +44,7 @@ export default function TechnicianDetailPage() {
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [rejectModal, setRejectModal] = useState<{ docId: string } | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [dutyMessage, setDutyMessage] = useState("");
 
   useEffect(() => {
     if (token && id) {
@@ -56,10 +56,10 @@ export default function TechnicianDetailPage() {
     setLoading(true);
     try {
       const [detailsRes, verificationRes] = await Promise.all([
-        fetch(`${API}/admin/technicians/${id}/details`, {
+        fetch(`${API_URL}/admin/technicians/${id}/details`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
-        fetch(`${API}/admin/technicians/${id}/verification`, {
+        fetch(`${API_URL}/admin/technicians/${id}/verification`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
       ]);
@@ -89,7 +89,7 @@ export default function TechnicianDetailPage() {
 
   const approveDocument = (docId: string) =>
     runAction(`approve-${docId}`, async () => {
-      const res = await fetch(`${API}/admin/technicians/verifications/${docId}/approve`, {
+      const res = await fetch(`${API_URL}/admin/technicians/verifications/${docId}/approve`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -98,7 +98,7 @@ export default function TechnicianDetailPage() {
 
   const rejectDocument = (docId: string, reason: string) =>
     runAction(`reject-${docId}`, async () => {
-      const res = await fetch(`${API}/admin/technicians/verifications/${docId}/reject`, {
+      const res = await fetch(`${API_URL}/admin/technicians/verifications/${docId}/reject`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -113,7 +113,7 @@ export default function TechnicianDetailPage() {
 
   const requestVerification = () =>
     runAction("request", async () => {
-      const res = await fetch(`${API}/admin/technicians/${id}/verification/request`, {
+      const res = await fetch(`${API_URL}/admin/technicians/${id}/verification/request`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -122,7 +122,7 @@ export default function TechnicianDetailPage() {
 
   const setEmploymentType = (employmentType: string) =>
     runAction("employment", async () => {
-      const res = await fetch(`${API}/admin/technicians/${id}`, {
+      const res = await fetch(`${API_URL}/admin/technicians/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ employmentType }),
@@ -145,8 +145,9 @@ export default function TechnicianDetailPage() {
     ) {
       return;
     }
+    setDutyMessage("");
     return runAction("duty", async () => {
-      const res = await fetch(`${API}/admin/technicians/${id}`, {
+      const res = await fetch(`${API_URL}/admin/technicians/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ availabilityStatus: offDuty ? "UNAVAILABLE" : "AVAILABLE" }),
@@ -155,12 +156,17 @@ export default function TechnicianDetailPage() {
         const data = await res.json().catch(() => ({}));
         throw new Error((typeof data?.message === "string" && data.message) || "Could not change duty status.");
       }
+      setDutyMessage(
+        offDuty
+          ? "Saved. Technician is off duty."
+          : "Saved. Technician is back on duty.",
+      );
     });
   };
 
   const toggleActive = (activate: boolean) =>
     runAction(activate ? "activate" : "deactivate", async () => {
-      const res = await fetch(`${API}/admin/technicians/${id}/${activate ? "activate" : "deactivate"}`, {
+      const res = await fetch(`${API_URL}/admin/technicians/${id}/${activate ? "activate" : "deactivate"}`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -249,6 +255,12 @@ export default function TechnicianDetailPage() {
           )}
         </div>
       </div>
+
+      {dutyMessage ? (
+        <div className="admin-card" role="status" style={{ padding: 12 }}>
+          {dutyMessage}
+        </div>
+      ) : null}
 
       {/* Verification Panel */}
       <div className="admin-card">

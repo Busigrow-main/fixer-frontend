@@ -99,7 +99,7 @@ export default function StaffSlotModal({
   const staff = useMemo(
     () =>
       technicians.filter(
-        (t) => isFixxerStaff(t) && t.isActive !== false && t.availabilityStatus !== "UNAVAILABLE",
+        (t) => isFixxerStaff(t) && t.isActive !== false,
       ),
     [technicians],
   );
@@ -316,7 +316,7 @@ export default function StaffSlotModal({
                 <option value="">Select a Fixxer technician</option>
                 {staff.map((t) => (
                   <option key={t._id} value={t._id}>
-                    {t.name}
+                    {t.name}{t.availabilityStatus === "UNAVAILABLE" ? " (Off duty)" : ""}
                   </option>
                 ))}
               </select>

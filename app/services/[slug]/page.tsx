@@ -87,6 +87,7 @@ export default async function ServiceDetail({ params }: { params: Promise<{ slug
                     <span className="font-headline text-xl md:text-2xl text-on-surface font-bold whitespace-nowrap">
                       {service.startingPrice}
                     </span>
+                    <span className="text-[10px] text-on-surface-variant">Price inclusive of GST</span>
                   </div>
                 </div>
 

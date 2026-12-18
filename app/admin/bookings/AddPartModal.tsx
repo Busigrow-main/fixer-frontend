@@ -30,6 +30,8 @@ export default function AddPartModal({ bookingId, technicianId, token, onClose, 
     serialNumber: "",
     installedAt: new Date().toISOString().slice(0, 10),
     warrantyMonths: "" as string | number,
+    gstRatePercent: "",
+    hsnCode: "",
     replacedUsageId: "",
   });
 
@@ -139,6 +141,8 @@ export default function AddPartModal({ bookingId, technicianId, token, onClose, 
       if (partData.isThirdParty) {
         body.partName = partData.partName;
         body.vendor = partData.vendor;
+        if (partData.gstRatePercent !== "") body.gstRatePercent = Number(partData.gstRatePercent);
+        if (partData.hsnCode.trim()) body.hsnCode = partData.hsnCode.trim().toUpperCase();
         if (partData.serialNumber.trim() && partData.warrantyMonths) {
           body.warrantyMonths = Number(partData.warrantyMonths);
         }
@@ -300,6 +304,14 @@ export default function AddPartModal({ bookingId, technicianId, token, onClose, 
                     <div>
                       <label className="admin-label">Vendor Name</label>
                       <input required className="admin-input" placeholder="e.g. Local Hardware Store" onChange={e => setPartData({...partData, vendor: e.target.value})} />
+                    </div>
+                    <div>
+                      <label className="admin-label">Verified GST rate (%)</label>
+                      <input type="number" min="0" max="100" step="0.01" className="admin-input" placeholder="e.g. 18" value={partData.gstRatePercent} onChange={e => setPartData({...partData, gstRatePercent: e.target.value})} />
+                    </div>
+                    <div>
+                      <label className="admin-label">Verified HSN code</label>
+                      <input className="admin-input" placeholder="e.g. 8415" value={partData.hsnCode} onChange={e => setPartData({...partData, hsnCode: e.target.value})} />
                     </div>
                   </>
                 )}

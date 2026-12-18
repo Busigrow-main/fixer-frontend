@@ -3,8 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "@/app/context/AuthContext";
 import Link from "next/link";
-
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api/v1";
+import { API_URL } from "@/app/config";
 
 type FilterTab = "all" | "pending" | "verified";
 
@@ -36,7 +35,7 @@ export default function TechniciansPage() {
 
   const fetchTechnicians = async () => {
     try {
-      const res = await fetch(`${API}/admin/technicians`, {
+      const res = await fetch(`${API_URL}/admin/technicians`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       const data = await res.json();
@@ -56,7 +55,7 @@ export default function TechniciansPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await fetch(`${API}/admin/technicians`, {
+      await fetch(`${API_URL}/admin/technicians`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

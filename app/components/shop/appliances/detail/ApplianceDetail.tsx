@@ -368,7 +368,7 @@ export default function ApplianceDetail({ slug }: { slug: string }) {
               {mrp && <p className="text-sm text-zinc-400 line-through">{inr(mrp)}</p>}
               {discount > 0 && <p className="text-sm font-medium text-emerald-700">{discount}% off</p>}
             </div>
-            <p className="mt-1.5 text-[12px] text-zinc-500">Inclusive of taxes</p>
+            <p className="mt-1.5 text-[12px] text-zinc-500">Price inclusive of GST</p>
             <p className={`mt-1 text-[12px] font-medium ${inStock ? "text-emerald-700" : "text-zinc-500"}`}>
               {inStock ? "In stock" : "Out of stock"}
             </p>
