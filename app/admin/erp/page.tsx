@@ -45,6 +45,21 @@ type Readiness = {
   timestamp?: string;
 };
 
+type DailyClose = {
+  date?: string;
+  counts?: {
+    stockNotReturned?: number;
+    pendingPromises?: number;
+    earningsNotInSettlement?: number;
+  };
+};
+
+type CaseReadiness = {
+  ready?: boolean;
+  blockers?: string[];
+  shortlist?: { technicianId: string; name?: string; why?: string[] }[];
+};
+
 function labelOf(ref?: NamedRef | string | null) {
   if (!ref) return "—";
   if (typeof ref === "string") return ref.slice(-6).toUpperCase();
@@ -97,11 +112,13 @@ function AdminErpContent() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [readiness, setReadiness] = useState<Readiness | null>(null);
+  const [dailyClose, setDailyClose] = useState<DailyClose | null>(null);
   const [selectedId, setSelectedId] = useState(bookingFromUrl);
   const [booking, setBooking] = useState<WorklistRow & { changeHistory?: ChangeEntry[] } | null>(
     null,
   );
   const [promises, setPromises] = useState<CasePromise[]>([]);
+  const [caseReadiness, setCaseReadiness] = useState<CaseReadiness | null>(null);
   const [loading, setLoading] = useState(true);
   const [caseLoading, setCaseLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -111,11 +128,14 @@ function AdminErpContent() {
     setLoading(true);
     try {
       const params = new URLSearchParams({ page: String(page), limit: "50" });
-      const [listRes, readyRes] = await Promise.all([
+      const [listRes, readyRes, closeRes] = await Promise.all([
         fetch(`${API_URL}/erp/worklist?${params}`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
         fetch(`${API_URL}/erp/readiness`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch(`${API_URL}/erp/close`, {
           headers: { Authorization: `Bearer ${token}` },
         }),
       ]);
@@ -125,6 +145,9 @@ function AdminErpContent() {
       setTotal(Number(list.pagination?.total) || 0);
       if (readyRes.ok) {
         setReadiness(await readyRes.json());
+      }
+      if (closeRes.ok) {
+        setDailyClose(await closeRes.json());
       }
       setMessage("");
     } catch (error) {
@@ -143,11 +166,14 @@ function AdminErpContent() {
       setSelectedId(bookingId);
       try {
         const params = new URLSearchParams({ bookingId });
-        const [timelineRes, promisesRes] = await Promise.all([
+        const [timelineRes, promisesRes, readyRes] = await Promise.all([
           fetch(`${API_URL}/erp/case-timeline?${params}`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
           fetch(`${API_URL}/case-promises?${params}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          fetch(`${API_URL}/erp/readiness?${params}`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
         ]);
@@ -171,10 +197,16 @@ function AdminErpContent() {
         } else {
           setPromises(Array.isArray(timeline.promises) ? timeline.promises : []);
         }
+        if (readyRes.ok) {
+          setCaseReadiness(await readyRes.json());
+        } else {
+          setCaseReadiness(null);
+        }
         setMessage("");
       } catch (error) {
         setBooking(null);
         setPromises([]);
+        setCaseReadiness(null);
         setMessage(error instanceof Error ? error.message : "Could not load case.");
       } finally {
         setCaseLoading(false);
@@ -241,6 +273,20 @@ function AdminErpContent() {
         <div className="admin-card admin-metric-card">
           <div className="admin-metric-label">Pending promises</div>
           <div className="admin-metric-value">{readiness?.pendingPromises ?? "—"}</div>
+        </div>
+        <div className="admin-card admin-metric-card">
+          <div className="admin-metric-label">
+            Close stock open{dailyClose?.date ? ` (${dailyClose.date})` : ""}
+          </div>
+          <div className="admin-metric-value">
+            {dailyClose?.counts?.stockNotReturned ?? "—"}
+          </div>
+        </div>
+        <div className="admin-card admin-metric-card">
+          <div className="admin-metric-label">Close unsettled earnings</div>
+          <div className="admin-metric-value">
+            {dailyClose?.counts?.earningsNotInSettlement ?? "—"}
+          </div>
         </div>
       </div>
 
@@ -378,6 +424,7 @@ function AdminErpContent() {
                   setSelectedId("");
                   setBooking(null);
                   setPromises([]);
+                  setCaseReadiness(null);
                 }}
               >
                 Close
@@ -397,19 +444,54 @@ function AdminErpContent() {
             >
               <section>
                 <h4 style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>
-                  Readiness
+                  Readiness{" "}
+                  {caseReadiness ? (
+                    <span
+                      className="admin-badge"
+                      style={{
+                        marginLeft: 6,
+                        background: caseReadiness.ready
+                          ? "var(--admin-success, #1b7f4e)"
+                          : "var(--admin-error, #b42318)",
+                        color: "#fff",
+                      }}
+                    >
+                      {caseReadiness.ready ? "Ready" : "Blocked"}
+                    </span>
+                  ) : null}
                 </h4>
                 <p style={{ fontSize: 13, lineHeight: 1.6 }}>
                   Branch active jobs: <strong>{readiness?.activeJobs ?? "—"}</strong>
                   <br />
                   Branch pending promises:{" "}
                   <strong>{readiness?.pendingPromises ?? "—"}</strong>
-                  <br />
-                  This case pending promises:{" "}
-                  <strong>
-                    {promises.filter((item) => item.status === "PENDING").length}
-                  </strong>
                 </p>
+                {caseReadiness?.blockers?.length ? (
+                  <ul style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: 13 }}>
+                    {caseReadiness.blockers.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginTop: 8 }}>
+                    {caseReadiness?.ready
+                      ? "No blockers for this case."
+                      : "Case readiness unavailable."}
+                  </p>
+                )}
+                {caseReadiness?.shortlist?.length ? (
+                  <div style={{ marginTop: 10, fontSize: 13 }}>
+                    <strong>Shortlist</strong>
+                    <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                      {caseReadiness.shortlist.map((tech) => (
+                        <li key={tech.technicianId}>
+                          {tech.name || tech.technicianId.slice(-6)}
+                          {tech.why?.length ? ` — ${tech.why.join(", ")}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </section>
 
               <section>
