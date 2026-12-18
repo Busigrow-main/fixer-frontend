@@ -54,6 +54,7 @@ const NAV_SECTIONS: NavSection[] = [
         icon: "pending_actions",
         label: "Pending & Overdue",
       },
+      { href: "/admin/erp", icon: "account_tree", label: "ERP Cases" },
       { href: "/admin/technicians", icon: "engineering", label: "Technicians" },
       { href: "/admin/settlements", icon: "payments", label: "Settlements" },
       { href: "/admin/performance", icon: "query_stats", label: "Performance" },
@@ -63,7 +64,11 @@ const NAV_SECTIONS: NavSection[] = [
     title: "Fixxer Shop",
     items: [
       { href: "/admin/spare-parts", icon: "build", label: "Spare Parts" },
-      { href: "/admin/part-requests", icon: "inventory_2", label: "Part Requests" },
+      {
+        href: "/admin/part-requests",
+        icon: "inventory_2",
+        label: "Technician Stock Requests",
+      },
       {
         href: "/admin/spare-parts/bulk-upload",
         icon: "upload_file",
@@ -77,7 +82,7 @@ const NAV_SECTIONS: NavSection[] = [
       {
         href: "/admin/part-help",
         icon: "support_agent",
-        label: "Part Help Requests",
+        label: "Customer Part Help",
       },
       {
         href: "/admin/appliance-orders",
