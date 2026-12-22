@@ -97,9 +97,17 @@ export interface SettlementAdjustment {
   performedBy: Identifier;
   performedAt: string;
 }
-export interface AddSettlementAdjustmentRequest { amount: number; reason: string; idempotencyKey: string }
-export interface MarkSettlementPayableRequest { notes?: string }
-export interface RejectSettlementRequest { reason: string }
+export interface AddSettlementAdjustmentRequest {
+  amount: number;
+  reason: string;
+  idempotencyKey: string;
+}
+export interface MarkSettlementPayableRequest {
+  notes?: string;
+}
+export interface RejectSettlementRequest {
+  reason: string;
+}
 export interface RecordSettlementPaymentRequest {
   paymentReference?: string;
   paymentMethod?: string;

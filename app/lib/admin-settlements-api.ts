@@ -39,7 +39,9 @@ export function markSettlementPayable(
   body: MarkSettlementPayableRequest = {},
 ): Promise<TechnicianSettlement> {
   return apiFetch(`${SETTLEMENTS_ROUTE}/${encodeURIComponent(id)}/payable`, {
-    method: "POST", token, body,
+    method: "POST",
+    token,
+    body,
   });
 }
 
@@ -49,7 +51,9 @@ export function addSettlementAdjustment(
   body: AddSettlementAdjustmentRequest,
 ): Promise<TechnicianSettlement> {
   return apiFetch(`${SETTLEMENTS_ROUTE}/${encodeURIComponent(id)}/adjustments`, {
-    method: "POST", token, body,
+    method: "POST",
+    token,
+    body,
   });
 }
 

@@ -102,9 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(
-        typeof err.message === "string"
-          ? err.message
-          : "Could not sign in with this phone number",
+        typeof err.message === "string" ? err.message : "Could not sign in with this phone number",
       );
     }
 

@@ -80,9 +80,7 @@ export default function AdminOpsPage() {
       }
       setMessage("");
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Could not load overdue queue.",
-      );
+      setMessage(error instanceof Error ? error.message : "Could not load overdue queue.");
     } finally {
       setLoading(false);
     }
@@ -118,9 +116,7 @@ export default function AdminOpsPage() {
       setMessage("Thresholds saved. Dispatch still escalates unclaimed jobs at 10 minutes.");
       await loadQueue();
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Could not save thresholds.",
-      );
+      setMessage(error instanceof Error ? error.message : "Could not save thresholds.");
     } finally {
       setSaving(false);
     }
@@ -138,31 +134,26 @@ export default function AdminOpsPage() {
     if (!token || !selected) return;
     setSaving(true);
     try {
-      const res = await fetch(
-        `${API_URL}/admin/ops/bookings/${selected.bookingId}/pending-work`,
-        {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            reason: selected.reason,
-            nextAction: nextAction.trim() || undefined,
-            dueAt: dueAt ? new Date(dueAt).toISOString() : null,
-            partsWait,
-          }),
+      const res = await fetch(`${API_URL}/admin/ops/bookings/${selected.bookingId}/pending-work`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
         },
-      );
+        body: JSON.stringify({
+          reason: selected.reason,
+          nextAction: nextAction.trim() || undefined,
+          dueAt: dueAt ? new Date(dueAt).toISOString() : null,
+          partsWait,
+        }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || "Could not update pending work.");
       setSelected(null);
       setMessage("Pending work updated. Job age was preserved.");
       await loadQueue();
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Could not update pending work.",
-      );
+      setMessage(error instanceof Error ? error.message : "Could not update pending work.");
     } finally {
       setSaving(false);
     }
@@ -182,8 +173,8 @@ export default function AdminOpsPage() {
         <div>
           <h2 style={{ fontSize: 22, fontWeight: 800 }}>Pending & Overdue</h2>
           <p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginTop: 4 }}>
-            Unassigned, accepted-not-started, parts waits, overdue visits and reviews.
-            Ten-minute unclaimed escalation is unchanged.
+            Unassigned, accepted-not-started, parts waits, overdue visits and reviews. Ten-minute
+            unclaimed escalation is unchanged.
           </p>
         </div>
         <button
@@ -204,67 +195,65 @@ export default function AdminOpsPage() {
       ) : null}
 
       {user?.role === "ADMIN" && (
-      <div className="admin-card" style={{ padding: 16, marginBottom: 20 }}>
-        <h3 style={{ fontSize: 14, fontWeight: 800, marginBottom: 12 }}>
-          Configurable thresholds
-        </h3>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-            gap: 12,
-          }}
-        >
-          {(
-            [
-              ["unclaimedEscalateMinutes", "Unclaimed escalate (min)"],
-              ["acceptedNotStartedHours", "Accepted not started (h)"],
-              ["partsWaitHours", "Parts wait (h)"],
-              ["visitOverdueHours", "Visit overdue (h)"],
-              ["reviewOverdueHours", "Review overdue (h)"],
-              ["alertCooldownMinutes", "Alert cooldown (min)"],
-            ] as Array<[keyof Thresholds, string]>
-          ).map(([key, label]) => (
-            <label key={key} className="admin-label">
-              {label}
-              <input
-                className="admin-input"
-                type="number"
-                min={1}
-                value={draft[key]}
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    [key]: Number(event.target.value),
-                  }))
-                }
-              />
-            </label>
-          ))}
+        <div className="admin-card" style={{ padding: 16, marginBottom: 20 }}>
+          <h3 style={{ fontSize: 14, fontWeight: 800, marginBottom: 12 }}>
+            Configurable thresholds
+          </h3>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+              gap: 12,
+            }}
+          >
+            {(
+              [
+                ["unclaimedEscalateMinutes", "Unclaimed escalate (min)"],
+                ["acceptedNotStartedHours", "Accepted not started (h)"],
+                ["partsWaitHours", "Parts wait (h)"],
+                ["visitOverdueHours", "Visit overdue (h)"],
+                ["reviewOverdueHours", "Review overdue (h)"],
+                ["alertCooldownMinutes", "Alert cooldown (min)"],
+              ] as Array<[keyof Thresholds, string]>
+            ).map(([key, label]) => (
+              <label key={key} className="admin-label">
+                {label}
+                <input
+                  className="admin-input"
+                  type="number"
+                  min={1}
+                  value={draft[key]}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      [key]: Number(event.target.value),
+                    }))
+                  }
+                />
+              </label>
+            ))}
+          </div>
+          <p style={{ fontSize: 12, color: "var(--admin-text-dim)", marginTop: 8 }}>
+            Current unclaimed escalate setting: {thresholds.unclaimedEscalateMinutes}m (dispatch
+            cron remains hardcoded at 10m until intentionally wired).
+          </p>
+          <button
+            type="button"
+            className="admin-btn admin-btn-primary admin-btn-sm"
+            style={{ marginTop: 12 }}
+            disabled={saving}
+            onClick={saveThresholds}
+          >
+            Save thresholds
+          </button>
         </div>
-        <p style={{ fontSize: 12, color: "var(--admin-text-dim)", marginTop: 8 }}>
-          Current unclaimed escalate setting: {thresholds.unclaimedEscalateMinutes}m
-          (dispatch cron remains hardcoded at 10m until intentionally wired).
-        </p>
-        <button
-          type="button"
-          className="admin-btn admin-btn-primary admin-btn-sm"
-          style={{ marginTop: 12 }}
-          disabled={saving}
-          onClick={saveThresholds}
-        >
-          Save thresholds
-        </button>
-      </div>
       )}
 
       <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
         <select
           className="admin-input admin-select"
           value={reason}
-          onChange={(event) =>
-            setReason(event.target.value as (typeof REASONS)[number])
-          }
+          onChange={(event) => setReason(event.target.value as (typeof REASONS)[number])}
         >
           {REASONS.map((value) => (
             <option key={value} value={value}>
@@ -309,11 +298,7 @@ export default function AdminOpsPage() {
                   </td>
                   <td>{row.ownerName || "Unassigned"}</td>
                   <td>{row.nextAction}</td>
-                  <td>
-                    {row.dueAt
-                      ? new Date(row.dueAt).toLocaleString("en-IN")
-                      : "—"}
-                  </td>
+                  <td>{row.dueAt ? new Date(row.dueAt).toLocaleString("en-IN") : "—"}</td>
                   <td>
                     <Link href={`/admin/bookings/${row.bookingId}`}>
                       #{row.bookingId.slice(-6).toUpperCase()}
@@ -407,9 +392,7 @@ export default function AdminOpsPage() {
                   onChange={(event) => setDueAt(event.target.value)}
                 />
               </label>
-              <label
-                style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}
-              >
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
                 <input
                   type="checkbox"
                   checked={partsWait}

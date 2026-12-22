@@ -37,7 +37,10 @@ type DaySchedule = {
   date: string;
   technicians: BoardTechnician[];
   unassigned: (StaffSlotBooking & { status: string; backlog?: boolean })[];
-  needsTime: (StaffSlotBooking & { status: string; technicianId?: { _id: string; name?: string } })[];
+  needsTime: (StaffSlotBooking & {
+    status: string;
+    technicianId?: { _id: string; name?: string };
+  })[];
   overflowCount: number;
 };
 
@@ -100,8 +103,12 @@ export default function AdminSchedulePage() {
     setError("");
     try {
       const [scheduleRes, techRes] = await Promise.all([
-        fetch(`${API_URL}/admin/schedule?date=${day}`, { headers: { Authorization: `Bearer ${token}` } }),
-        fetch(`${API_URL}${technicianListPath(user)}`, { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(`${API_URL}/admin/schedule?date=${day}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch(`${API_URL}${technicianListPath(user)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
       ]);
       if (!scheduleRes.ok) throw new Error("Could not load the schedule");
       const next: DaySchedule = await scheduleRes.json();
@@ -179,9 +186,20 @@ export default function AdminSchedulePage() {
 
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          marginBottom: 16,
+          flexWrap: "wrap",
+        }}
+      >
         <h2 style={{ fontSize: 22, fontWeight: 800, flex: 1 }}>Technician schedule</h2>
-        <button className="admin-btn admin-btn-secondary admin-btn-sm" onClick={() => setDay(shiftDay(day, -1))}>
+        <button
+          className="admin-btn admin-btn-secondary admin-btn-sm"
+          onClick={() => setDay(shiftDay(day, -1))}
+        >
           <span className="material-symbols-outlined">chevron_left</span>
         </button>
         <input
@@ -191,11 +209,17 @@ export default function AdminSchedulePage() {
           value={day}
           onChange={(e) => e.target.value && setDay(e.target.value)}
         />
-        <button className="admin-btn admin-btn-secondary admin-btn-sm" onClick={() => setDay(shiftDay(day, 1))}>
+        <button
+          className="admin-btn admin-btn-secondary admin-btn-sm"
+          onClick={() => setDay(shiftDay(day, 1))}
+        >
           <span className="material-symbols-outlined">chevron_right</span>
         </button>
         {!isToday && (
-          <button className="admin-btn admin-btn-ghost admin-btn-sm" onClick={() => setDay(istDateKey())}>
+          <button
+            className="admin-btn admin-btn-ghost admin-btn-sm"
+            onClick={() => setDay(istDateKey())}
+          >
             Today
           </button>
         )}
@@ -211,19 +235,29 @@ export default function AdminSchedulePage() {
         <div
           role="alert"
           className="admin-card"
-          style={{ padding: 12, marginBottom: 16, border: "1px solid rgba(200,16,46,0.5)", fontSize: 13 }}
+          style={{
+            padding: 12,
+            marginBottom: 16,
+            border: "1px solid rgba(200,16,46,0.5)",
+            fontSize: 13,
+          }}
         >
-          <strong>{data.overflowCount} job{data.overflowCount > 1 ? "s" : ""}</strong> would run past 9 PM
-          because an earlier job overran (red outline). Change the time or reassign.
+          <strong>
+            {data.overflowCount} job{data.overflowCount > 1 ? "s" : ""}
+          </strong>{" "}
+          would run past 9 PM because an earlier job overran (red outline). Change the time or
+          reassign.
         </div>
       )}
 
       {!!data?.needsTime.length && (
         <div className="admin-card" style={{ padding: 16, marginBottom: 16 }}>
-          <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>Needs a time ({data.needsTime.length})</h3>
+          <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
+            Needs a time ({data.needsTime.length})
+          </h3>
           <p style={{ fontSize: 12, color: "var(--admin-text-dim)", marginBottom: 10 }}>
-            Fixxer staff jobs with no slot — usually assigned before scheduling existed. They don&apos;t appear on the
-            board or in clash checks until they get a time.
+            Fixxer staff jobs with no slot — usually assigned before scheduling existed. They
+            don&apos;t appear on the board or in clash checks until they get a time.
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
             {data.needsTime.map((b) => (
@@ -252,7 +286,10 @@ export default function AdminSchedulePage() {
                   >
                     Set time
                   </button>
-                  <Link href={`/admin/bookings/${b._id}`} className="admin-btn admin-btn-ghost admin-btn-sm">
+                  <Link
+                    href={`/admin/bookings/${b._id}`}
+                    className="admin-btn admin-btn-ghost admin-btn-sm"
+                  >
                     Open
                   </Link>
                 </div>
@@ -262,7 +299,14 @@ export default function AdminSchedulePage() {
         </div>
       )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 300px", gap: 16, alignItems: "start" }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr) 300px",
+          gap: 16,
+          alignItems: "start",
+        }}
+      >
         <div className="admin-card" style={{ padding: 16, overflowX: "auto" }}>
           <div style={{ minWidth: 760 }}>
             {/* Hour header */}
@@ -305,7 +349,10 @@ export default function AdminSchedulePage() {
                 }}
               >
                 <div style={{ paddingRight: 10 }}>
-                  <Link href={`/admin/technicians/${tech._id}`} style={{ fontWeight: 600, fontSize: 13 }}>
+                  <Link
+                    href={`/admin/technicians/${tech._id}`}
+                    style={{ fontWeight: 600, fontSize: 13 }}
+                  >
                     {tech.name}
                   </Link>
                   {tech.availabilityStatus === "UNAVAILABLE" && (
@@ -333,7 +380,10 @@ export default function AdminSchedulePage() {
                     />
                   ))}
                   {tech.bookings.map((b) => {
-                    const { leftPct, widthPct } = timelinePlacement(b.scheduledStart, b.scheduledEnd);
+                    const { leftPct, widthPct } = timelinePlacement(
+                      b.scheduledStart,
+                      b.scheduledEnd,
+                    );
                     const active = sel?._id === b._id;
                     return (
                       <button
@@ -375,19 +425,32 @@ export default function AdminSchedulePage() {
             ))}
           </div>
           <p style={{ fontSize: 12, color: "var(--admin-text-dim)", marginTop: 12 }}>
-            8 AM – 9 PM IST. Click a job to start, extend or complete it. Red outline: an overrun would push it past
-            9 PM. Dashed: waiting for parts (doesn&apos;t push later jobs).
+            8 AM – 9 PM IST. Click a job to start, extend or complete it. Red outline: an overrun
+            would push it past 9 PM. Dashed: waiting for parts (doesn&apos;t push later jobs).
           </p>
         </div>
 
         <div style={{ display: "grid", gap: 16 }}>
           {sel && selected && (
-            <div className="admin-card" style={{ padding: 16, display: "grid", gap: 10, fontSize: 13 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 8 }}>
+            <div
+              className="admin-card"
+              style={{ padding: 16, display: "grid", gap: 10, fontSize: 13 }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "start",
+                  gap: 8,
+                }}
+              >
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: 15 }}>{sel.serviceId?.name || "Job"}</div>
+                  <div style={{ fontWeight: 700, fontSize: 15 }}>
+                    {sel.serviceId?.name || "Job"}
+                  </div>
                   <div style={{ color: "var(--admin-text-dim)" }}>
-                    {selected.technicianName} · {formatIstRange(sel.scheduledStart, sel.scheduledEnd)}
+                    {selected.technicianName} ·{" "}
+                    {formatIstRange(sel.scheduledStart, sel.scheduledEnd)}
                   </div>
                 </div>
                 <button
@@ -400,7 +463,9 @@ export default function AdminSchedulePage() {
                 </button>
               </div>
               <div>
-                <span className="admin-badge admin-badge-pending">{STATUS_LABEL[sel.status] || sel.status}</span>
+                <span className="admin-badge admin-badge-pending">
+                  {STATUS_LABEL[sel.status] || sel.status}
+                </span>
                 {sel.opsPartsWait && (
                   <span className="admin-badge admin-badge-warning" style={{ marginLeft: 6 }}>
                     Waiting for parts
@@ -413,7 +478,9 @@ export default function AdminSchedulePage() {
                   <a href={`tel:${sel.contactPhone}`}>{sel.contactPhone}</a>
                 </div>
               )}
-              {sel.description && <div style={{ color: "var(--admin-text-dim)" }}>{sel.description}</div>}
+              {sel.description && (
+                <div style={{ color: "var(--admin-text-dim)" }}>{sel.description}</div>
+              )}
 
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 {sel.status === "ASSIGNED" && (
@@ -452,7 +519,10 @@ export default function AdminSchedulePage() {
                     </button>
                   </>
                 )}
-                <Link href={`/admin/bookings/${sel._id}`} className="admin-btn admin-btn-ghost admin-btn-sm">
+                <Link
+                  href={`/admin/bookings/${sel._id}`}
+                  className="admin-btn admin-btn-ghost admin-btn-sm"
+                >
                   Open booking
                 </Link>
               </div>
@@ -488,9 +558,12 @@ export default function AdminSchedulePage() {
           )}
 
           <div className="admin-card" style={{ padding: 16 }}>
-            <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>Unassigned for {data?.date || day}</h3>
+            <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
+              Unassigned for {data?.date || day}
+            </h3>
             <p style={{ fontSize: 12, color: "var(--admin-text-dim)", marginBottom: 12 }}>
-              Bookings whose customer picked this day{isToday ? ", plus older or undated ones" : ""}.
+              Bookings whose customer picked this day{isToday ? ", plus older or undated ones" : ""}
+              .
             </p>
             {data && data.unassigned.length === 0 && (
               <p style={{ fontSize: 13, color: "var(--admin-text-dim)" }}>Nothing waiting.</p>
@@ -511,7 +584,10 @@ export default function AdminSchedulePage() {
                   <div style={{ fontWeight: 600 }}>
                     {(typeof b.serviceId === "object" && b.serviceId?.name) || "Service"}
                     {b.backlog && (
-                      <span className="admin-badge admin-badge-warning" style={{ marginLeft: 6, zoom: 0.8 }}>
+                      <span
+                        className="admin-badge admin-badge-warning"
+                        style={{ marginLeft: 6, zoom: 0.8 }}
+                      >
                         {b.preferredVisitDate ? `Wanted ${b.preferredVisitDate}` : "No date"}
                       </span>
                     )}
@@ -527,7 +603,10 @@ export default function AdminSchedulePage() {
                     >
                       Schedule
                     </button>
-                    <Link href={`/admin/bookings/${b._id}`} className="admin-btn admin-btn-ghost admin-btn-sm">
+                    <Link
+                      href={`/admin/bookings/${b._id}`}
+                      className="admin-btn admin-btn-ghost admin-btn-sm"
+                    >
                       Open
                     </Link>
                   </div>

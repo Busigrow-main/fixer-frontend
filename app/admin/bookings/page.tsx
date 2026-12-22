@@ -16,11 +16,7 @@ import {
 } from "@/app/lib/admin-manage-visits";
 import ManageVisitsModal from "./ManageVisitsModal";
 import StaffSlotModal from "@/app/admin/components/StaffSlotModal";
-import {
-  formatIstRange,
-  isFixxerStaff,
-  isRunningJob,
-} from "@/app/lib/admin-schedule";
+import { formatIstRange, isFixxerStaff, isRunningJob } from "@/app/lib/admin-schedule";
 
 const FILTERS = [
   "ALL",
@@ -87,8 +83,7 @@ export default function AdminBookingsPage() {
     technicianId?: string;
   } | null>(null);
 
-  const [cancellationModal, setCancellationModal] =
-    useState<string | null>(null);
+  const [cancellationModal, setCancellationModal] = useState<string | null>(null);
 
   const [cancellationReason, setCancellationReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
@@ -135,21 +130,16 @@ export default function AdminBookingsPage() {
         params.set("toDate", new Date().toISOString().slice(0, 10));
       }
 
-      const response = await fetch(
-        `${API_URL}/admin/bookings?${params.toString()}`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const response = await fetch(`${API_URL}/admin/bookings?${params.toString()}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data?.message || "Failed to fetch bookings"
-        );
+        throw new Error(data?.message || "Failed to fetch bookings");
       }
 
       setBookings(Array.isArray(data.data) ? data.data : []);
@@ -253,9 +243,7 @@ export default function AdminBookingsPage() {
       return;
     }
 
-    const needsTechnician = ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"].includes(
-      newStatus,
-    );
+    const needsTechnician = ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"].includes(newStatus);
     if (needsTechnician && !booking?.technicianId) {
       alert(
         "Assign a technician before setting status to ASSIGNED. Use the Assigned Technician control.",
@@ -266,37 +254,28 @@ export default function AdminBookingsPage() {
     setUpdatingId(id);
 
     try {
-      const response = await fetch(
-        `${API_URL}/admin/bookings/${id}/status`,
-        {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            status: newStatus,
-          }),
-        }
-      );
+      const response = await fetch(`${API_URL}/admin/bookings/${id}/status`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          status: newStatus,
+        }),
+      });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data?.message || "Failed to update booking"
-        );
+        throw new Error(data?.message || "Failed to update booking");
       }
 
       await fetchBookings();
     } catch (error) {
       console.error("Failed to update booking:", error);
 
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Failed to update booking"
-      );
+      alert(error instanceof Error ? error.message : "Failed to update booking");
     } finally {
       setUpdatingId(null);
     }
@@ -313,9 +292,7 @@ export default function AdminBookingsPage() {
     }
 
     if (reason.length > 500) {
-      alert(
-        "Cancellation reason cannot exceed 500 characters."
-      );
+      alert("Cancellation reason cannot exceed 500 characters.");
       return;
     }
 
@@ -323,27 +300,22 @@ export default function AdminBookingsPage() {
     setUpdatingId(cancellationModal);
 
     try {
-      const response = await fetch(
-        `${API_URL}/admin/bookings/${cancellationModal}/status`,
-        {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            status: "CANCELLED",
-            reason,
-          }),
-        }
-      );
+      const response = await fetch(`${API_URL}/admin/bookings/${cancellationModal}/status`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          status: "CANCELLED",
+          reason,
+        }),
+      });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data?.message || "Failed to cancel booking"
-        );
+        throw new Error(data?.message || "Failed to cancel booking");
       }
 
       setCancellationModal(null);
@@ -353,39 +325,29 @@ export default function AdminBookingsPage() {
     } catch (error) {
       console.error("Failed to cancel booking:", error);
 
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Failed to cancel booking"
-      );
+      alert(error instanceof Error ? error.message : "Failed to cancel booking");
     } finally {
       setCancelling(false);
       setUpdatingId(null);
     }
   };
 
-  const handleAssignTechnician = async (
-    id: string,
-    technicianId: string
-  ) => {
+  const handleAssignTechnician = async (id: string, technicianId: string) => {
     if (!token) return;
 
     setUpdatingId(id);
 
     try {
-      const response = await fetch(
-        `${API_URL}/admin/bookings/${id}/assign`,
-        {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            technicianId,
-          }),
-        }
-      );
+      const response = await fetch(`${API_URL}/admin/bookings/${id}/assign`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          technicianId,
+        }),
+      });
 
       const data = await response.json();
 
@@ -399,16 +361,9 @@ export default function AdminBookingsPage() {
 
       await fetchBookings();
     } catch (error) {
-      console.error(
-        "Failed to assign technician:",
-        error
-      );
+      console.error("Failed to assign technician:", error);
 
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Failed to assign technician"
-      );
+      alert(error instanceof Error ? error.message : "Failed to assign technician");
     } finally {
       setUpdatingId(null);
     }
@@ -422,26 +377,21 @@ export default function AdminBookingsPage() {
     if (!note) return;
 
     try {
-      const response = await fetch(
-        `${API_URL}/admin/bookings/${noteModal}/notes`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            note,
-          }),
-        }
-      );
+      const response = await fetch(`${API_URL}/admin/bookings/${noteModal}/notes`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          note,
+        }),
+      });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data?.message || "Failed to add note"
-        );
+        throw new Error(data?.message || "Failed to add note");
       }
 
       setNoteModal(null);
@@ -451,11 +401,7 @@ export default function AdminBookingsPage() {
     } catch (error) {
       console.error("Failed to add note:", error);
 
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Failed to add note"
-      );
+      alert(error instanceof Error ? error.message : "Failed to add note");
     }
   };
 
@@ -463,14 +409,11 @@ export default function AdminBookingsPage() {
     if (!token) return;
 
     try {
-      const response = await fetch(
-        `${API_URL}/admin/bookings/export`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const response = await fetch(`${API_URL}/admin/bookings/export`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
       if (!response.ok) {
         throw new Error("Failed to export bookings");
@@ -556,10 +499,7 @@ export default function AdminBookingsPage() {
           className="admin-btn admin-btn-secondary admin-btn-sm"
           onClick={exportCsv}
         >
-          <span
-            className="material-symbols-outlined"
-            style={{ fontSize: 16 }}
-          >
+          <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
             download
           </span>
           Export CSV
@@ -640,9 +580,7 @@ export default function AdminBookingsPage() {
                 type="button"
                 key={value}
                 className={`admin-btn admin-btn-sm ${
-                  datePreset === value
-                    ? "admin-btn-primary"
-                    : "admin-btn-secondary"
+                  datePreset === value ? "admin-btn-primary" : "admin-btn-secondary"
                 }`}
                 onClick={() => handleDatePresetChange(value)}
               >
@@ -752,18 +690,13 @@ export default function AdminBookingsPage() {
             key={filter}
             type="button"
             className={`admin-btn admin-btn-sm ${
-              status === filter
-                ? "admin-btn-primary"
-                : "admin-btn-secondary"
+              status === filter ? "admin-btn-primary" : "admin-btn-secondary"
             }`}
             onClick={() => handleFilterChange(filter)}
             style={
-              (filter === "NEEDS_ASSIGNMENT" ||
-                filter === "AWAITING_REVIEW") &&
-              status !== filter
+              (filter === "NEEDS_ASSIGNMENT" || filter === "AWAITING_REVIEW") && status !== filter
                 ? {
-                    borderColor:
-                      "var(--admin-warning)",
+                    borderColor: "var(--admin-warning)",
                     color: "var(--admin-warning)",
                   }
                 : undefined
@@ -787,14 +720,12 @@ export default function AdminBookingsPage() {
             gap: 10,
           }}
         >
-          <span
-            className="material-symbols-outlined"
-            style={{ color: "var(--admin-info)" }}
-          >
+          <span className="material-symbols-outlined" style={{ color: "var(--admin-info)" }}>
             fact_check
           </span>
           <span style={{ fontSize: 13 }}>
-            Completed jobs waiting for supervisor quality review. Open a booking to approve or flag follow-up — payment and earnings stay unchanged.
+            Completed jobs waiting for supervisor quality review. Open a booking to approve or flag
+            follow-up — payment and earnings stay unchanged.
           </span>
         </div>
       )}
@@ -807,8 +738,7 @@ export default function AdminBookingsPage() {
             marginBottom: 16,
             padding: "12px 16px",
             borderColor: "var(--admin-warning)",
-            background:
-              "var(--admin-warning-soft)",
+            background: "var(--admin-warning-soft)",
             display: "flex",
             alignItems: "center",
             gap: 10,
@@ -829,8 +759,7 @@ export default function AdminBookingsPage() {
               margin: 0,
             }}
           >
-            These jobs stayed unclaimed for 10+
-            minutes. Assign a technician below.
+            These jobs stayed unclaimed for 10+ minutes. Assign a technician below.
           </p>
         </div>
       )}
@@ -875,8 +804,7 @@ export default function AdminBookingsPage() {
                   style={{
                     textAlign: "center",
                     padding: 40,
-                    color:
-                      "var(--admin-text-muted)",
+                    color: "var(--admin-text-muted)",
                   }}
                 >
                   No bookings found
@@ -884,9 +812,7 @@ export default function AdminBookingsPage() {
               </tr>
             ) : (
               bookings.map((booking) => {
-                const currentTechnicianId = resolveBookingTechnicianId(
-                  booking.technicianId,
-                );
+                const currentTechnicianId = resolveBookingTechnicianId(booking.technicianId);
                 const currentTechnician = technicians.find(
                   (technician) => technician._id === currentTechnicianId,
                 );
@@ -901,99 +827,81 @@ export default function AdminBookingsPage() {
                 );
 
                 return (
-                <tr key={booking._id}>
-                  {/* Booking ID */}
-                  <td
-                    style={{
-                      fontFamily: "monospace",
-                      fontSize: 11,
-                    }}
-                  >
-                    {booking._id?.slice(-8)}
-                  </td>
-
-                  {/* Customer */}
-                  <td>
-                    {booking.userId?.fullName ||
-                      booking.userId?.phone ||
-                      "—"}
-                  </td>
-
-                  {/* Service */}
-                  <td>
-                    {booking.serviceId?.name ||
-                      "—"}
-                  </td>
-
-                  {/* Technician */}
-                  <td>
-                    {currentIsFixxerStaff && (
-                      <div style={{ fontSize: 11, marginBottom: 4 }}>
-                        {currentTechnician?.name || "Fixxer technician"} · Fixxer
-                      </div>
-                    )}
-                    <select
-                      className="admin-input admin-select"
+                  <tr key={booking._id}>
+                    {/* Booking ID */}
+                    <td
                       style={{
-                        height: 28,
+                        fontFamily: "monospace",
                         fontSize: 11,
-                        width: 110,
-                        padding:
-                          "0 20px 0 8px",
                       }}
-                      value={currentIsFixxerStaff ? "" : currentTechnicianId || ""}
-                      onChange={(event) => {
-                        handleAssignTechnician(
-                          booking._id,
-                          event.target.value
-                        );
-                      }}
-                      disabled={
-                        updatingId === booking._id ||
-                        assignmentBlocked
-                      }
                     >
-                      <option value="">
-                        {currentIsFixxerStaff ? "Fixxer assigned" : "Unassigned"}
-                      </option>
-                      {partnerOptions.map((technician) => (
-                        <option key={technician._id} value={technician._id}>
-                          {technician.name}
+                      {booking._id?.slice(-8)}
+                    </td>
+
+                    {/* Customer */}
+                    <td>{booking.userId?.fullName || booking.userId?.phone || "—"}</td>
+
+                    {/* Service */}
+                    <td>{booking.serviceId?.name || "—"}</td>
+
+                    {/* Technician */}
+                    <td>
+                      {currentIsFixxerStaff && (
+                        <div style={{ fontSize: 11, marginBottom: 4 }}>
+                          {currentTechnician?.name || "Fixxer technician"} · Fixxer
+                        </div>
+                      )}
+                      <select
+                        className="admin-input admin-select"
+                        style={{
+                          height: 28,
+                          fontSize: 11,
+                          width: 110,
+                          padding: "0 20px 0 8px",
+                        }}
+                        value={currentIsFixxerStaff ? "" : currentTechnicianId || ""}
+                        onChange={(event) => {
+                          handleAssignTechnician(booking._id, event.target.value);
+                        }}
+                        disabled={updatingId === booking._id || assignmentBlocked}
+                      >
+                        <option value="">
+                          {currentIsFixxerStaff ? "Fixxer assigned" : "Unassigned"}
                         </option>
-                      ))}
-                    </select>
-                    {!assignmentBlocked &&
-                      (!running || currentIsFixxerStaff) && (
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }}>
-                        <button
-                          type="button"
-                          className="admin-btn admin-btn-secondary admin-btn-sm"
-                          disabled={updatingId === booking._id}
-                          onClick={() =>
-                            setSlotModal({
-                              booking,
-                              mode:
-                                running ||
-                                (currentIsFixxerStaff && booking.status === "ASSIGNED")
-                                  ? "reschedule"
-                                  : "assign",
-                              ...(currentIsFixxerStaff && currentTechnicianId
-                                ? { technicianId: currentTechnicianId }
-                                : {}),
-                            })
-                          }
-                        >
-                          {running
-                            ? "Extend"
-                            : currentIsFixxerStaff
-                              ? booking.status === "ASSIGNED"
-                                ? "Edit schedule"
-                                : "Schedule Fixxer"
-                              : "Schedule Fixxer"}
-                        </button>
-                        {currentIsFixxerStaff &&
-                          !running &&
-                          booking.status === "ASSIGNED" && (
+                        {partnerOptions.map((technician) => (
+                          <option key={technician._id} value={technician._id}>
+                            {technician.name}
+                          </option>
+                        ))}
+                      </select>
+                      {!assignmentBlocked && (!running || currentIsFixxerStaff) && (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }}>
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn-secondary admin-btn-sm"
+                            disabled={updatingId === booking._id}
+                            onClick={() =>
+                              setSlotModal({
+                                booking,
+                                mode:
+                                  running || (currentIsFixxerStaff && booking.status === "ASSIGNED")
+                                    ? "reschedule"
+                                    : "assign",
+                                ...(currentIsFixxerStaff && currentTechnicianId
+                                  ? { technicianId: currentTechnicianId }
+                                  : {}),
+                              })
+                            }
+                          >
+                            {running
+                              ? "Extend"
+                              : currentIsFixxerStaff
+                                ? booking.status === "ASSIGNED"
+                                  ? "Edit schedule"
+                                  : "Schedule Fixxer"
+                                : "Schedule Fixxer"}
+                          </button>
+                          {currentIsFixxerStaff && !running && booking.status === "ASSIGNED" && (
                             <button
                               type="button"
                               className="admin-btn admin-btn-ghost admin-btn-sm"
@@ -1009,338 +917,274 @@ export default function AdminBookingsPage() {
                               Change technician
                             </button>
                           )}
-                      </div>
-                    )}
-                    {booking.scheduledStart && booking.scheduledEnd && (
-                      <div style={{ fontSize: 10, color: "var(--admin-text-dim)", marginTop: 3 }}>
-                        {formatIstRange(booking.scheduledStart, booking.scheduledEnd)}
-                      </div>
-                    )}
-                  </td>
-
-                  {/* Status */}
-                  <td>
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection:
-                          "column",
-                        gap: 4,
-                      }}
-                    >
-                      <span
-                        className={`admin-badge admin-badge-${booking.status?.toLowerCase()}`}
-                      >
-                        {getStatusLabel(
-                          booking.status
-                        )}
-                      </span>
-
-                      {booking.dispatchStatus ===
-                        "NEEDS_ADMIN" && (
-                        <span
-                          className="admin-badge"
-                          style={{
-                            background:
-                              "var(--admin-warning-soft)",
-                            color:
-                              "var(--admin-warning)",
-                            fontSize: 10,
-                          }}
-                        >
-                          Needs admin
-                        </span>
-                      )}
-
-                      {/* Cancellation details */}
-                      {booking.status ===
-                        "CANCELLED" && (
-                        <div
-                          style={{
-                            marginTop: 6,
-                            padding:
-                              "8px 10px",
-                            borderRadius: 6,
-                            background:
-                              "rgba(239, 68, 68, 0.06)",
-                            border:
-                              "1px solid rgba(239, 68, 68, 0.15)",
-                            minWidth: 180,
-                            maxWidth: 280,
-                          }}
-                        >
-                          <div
-                            style={{
-                              fontSize: 10,
-                              fontWeight: 700,
-                              color:
-                                "var(--admin-text-dim)",
-                              marginBottom: 5,
-                              textTransform:
-                                "uppercase",
-                              letterSpacing:
-                                "0.04em",
-                            }}
-                          >
-                            Cancelled by
-                          </div>
-
-                          <div
-                            style={{
-                              fontSize: 12,
-                              fontWeight: 700,
-                              marginBottom: 7,
-                            }}
-                          >
-                            {booking.cancelledBy ===
-                            "ADMIN"
-                              ? "Admin"
-                              : booking.cancelledBy ===
-                                  "CUSTOMER"
-                                ? "User"
-                                : "Unknown"}
-                          </div>
-
-                          <div
-                            style={{
-                              fontSize: 10,
-                              fontWeight: 700,
-                              color:
-                                "var(--admin-text-dim)",
-                              marginBottom: 3,
-                              textTransform:
-                                "uppercase",
-                              letterSpacing:
-                                "0.04em",
-                            }}
-                          >
-                            Cancellation Reason
-                          </div>
-
-                          <div
-                            style={{
-                              fontSize: 11,
-                              lineHeight: 1.4,
-                              color:
-                                "var(--admin-text)",
-                              wordBreak:
-                                "break-word",
-                            }}
-                          >
-                            {booking.cancellationReason ||
-                              "No reason provided"}
-                          </div>
-
-                          {booking.cancelledAt && (
-                            <div
-                              style={{
-                                marginTop: 5,
-                                fontSize: 10,
-                                color:
-                                  "var(--admin-text-muted)",
-                              }}
-                            >
-                              Cancelled:{" "}
-                              {new Date(
-                                booking.cancelledAt
-                              ).toLocaleString(
-                                "en-IN"
-                              )}
-                            </div>
-                          )}
                         </div>
                       )}
-                    </div>
-                  </td>
+                      {booking.scheduledStart && booking.scheduledEnd && (
+                        <div style={{ fontSize: 10, color: "var(--admin-text-dim)", marginTop: 3 }}>
+                          {formatIstRange(booking.scheduledStart, booking.scheduledEnd)}
+                        </div>
+                      )}
+                    </td>
 
-                  {/* Date */}
-                  <td>
-                    {booking.createdAt
-                      ? new Date(
-                          booking.createdAt
-                        ).toLocaleDateString(
-                          "en-IN"
-                        )
-                      : "—"}
-                  </td>
-
-                  {/* Actions */}
-                  <td>
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: 6,
-                        alignItems: "center",
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      {/* Details */}
-                      <Link
-                        href={`/admin/bookings/${booking._id}`}
-                        className="admin-btn admin-btn-secondary admin-btn-sm"
+                    {/* Status */}
+                    <td>
+                      <div
                         style={{
-                          padding:
-                            "6px 10px",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 4,
                         }}
-                        title="Details"
                       >
                         <span
-                          className="material-symbols-outlined"
-                          style={{
-                            fontSize: 16,
-                          }}
+                          className={`admin-badge admin-badge-${booking.status?.toLowerCase()}`}
                         >
-                          visibility
+                          {getStatusLabel(booking.status)}
                         </span>
-                      </Link>
 
-                      {/* Status */}
-                      <select
-                        className="admin-input admin-select"
-                        style={{
-                          height: 30,
-                          fontSize: 11,
-                          width: 125,
-                          padding:
-                            "0 22px 0 8px",
-                        }}
-                        value={booking.status}
-                        onChange={(event) =>
-                          handleStatusChange(
-                            booking._id,
-                            event.target.value,
-                            booking,
-                          )
-                        }
-                        disabled={
-                          updatingId ===
-                            booking._id ||
-                          booking.status ===
-                            "CANCELLED"
-                        }
-                      >
-                        {STATUS_ACTIONS.map(
-                          (action) => (
-                            <option
-                              key={action}
-                              value={action}
-                            >
-                              {getStatusLabel(
-                                action
-                              )}
-                            </option>
-                          )
+                        {booking.dispatchStatus === "NEEDS_ADMIN" && (
+                          <span
+                            className="admin-badge"
+                            style={{
+                              background: "var(--admin-warning-soft)",
+                              color: "var(--admin-warning)",
+                              fontSize: 10,
+                            }}
+                          >
+                            Needs admin
+                          </span>
                         )}
-                      </select>
 
-                      {/* Add Note */}
-                      <button
-                        type="button"
-                        className="admin-btn admin-btn-ghost admin-btn-sm"
+                        {/* Cancellation details */}
+                        {booking.status === "CANCELLED" && (
+                          <div
+                            style={{
+                              marginTop: 6,
+                              padding: "8px 10px",
+                              borderRadius: 6,
+                              background: "rgba(239, 68, 68, 0.06)",
+                              border: "1px solid rgba(239, 68, 68, 0.15)",
+                              minWidth: 180,
+                              maxWidth: 280,
+                            }}
+                          >
+                            <div
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 700,
+                                color: "var(--admin-text-dim)",
+                                marginBottom: 5,
+                                textTransform: "uppercase",
+                                letterSpacing: "0.04em",
+                              }}
+                            >
+                              Cancelled by
+                            </div>
+
+                            <div
+                              style={{
+                                fontSize: 12,
+                                fontWeight: 700,
+                                marginBottom: 7,
+                              }}
+                            >
+                              {booking.cancelledBy === "ADMIN"
+                                ? "Admin"
+                                : booking.cancelledBy === "CUSTOMER"
+                                  ? "User"
+                                  : "Unknown"}
+                            </div>
+
+                            <div
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 700,
+                                color: "var(--admin-text-dim)",
+                                marginBottom: 3,
+                                textTransform: "uppercase",
+                                letterSpacing: "0.04em",
+                              }}
+                            >
+                              Cancellation Reason
+                            </div>
+
+                            <div
+                              style={{
+                                fontSize: 11,
+                                lineHeight: 1.4,
+                                color: "var(--admin-text)",
+                                wordBreak: "break-word",
+                              }}
+                            >
+                              {booking.cancellationReason || "No reason provided"}
+                            </div>
+
+                            {booking.cancelledAt && (
+                              <div
+                                style={{
+                                  marginTop: 5,
+                                  fontSize: 10,
+                                  color: "var(--admin-text-muted)",
+                                }}
+                              >
+                                Cancelled: {new Date(booking.cancelledAt).toLocaleString("en-IN")}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* Date */}
+                    <td>
+                      {booking.createdAt
+                        ? new Date(booking.createdAt).toLocaleDateString("en-IN")
+                        : "—"}
+                    </td>
+
+                    {/* Actions */}
+                    <td>
+                      <div
                         style={{
-                          padding: 6,
+                          display: "flex",
+                          gap: 6,
+                          alignItems: "center",
+                          flexWrap: "wrap",
                         }}
-                        onClick={() => {
-                          setNoteModal(
-                            booking._id
-                          );
-                          setNoteText("");
-                        }}
-                        title="Add Admin Note"
                       >
-                        <span
-                          className="material-symbols-outlined"
+                        {/* Details */}
+                        <Link
+                          href={`/admin/bookings/${booking._id}`}
+                          className="admin-btn admin-btn-secondary admin-btn-sm"
                           style={{
-                            fontSize: 16,
+                            padding: "6px 10px",
                           }}
+                          title="Details"
                         >
-                          sticky_note_2
-                        </span>
-                      </button>
+                          <span
+                            className="material-symbols-outlined"
+                            style={{
+                              fontSize: 16,
+                            }}
+                          >
+                            visibility
+                          </span>
+                        </Link>
 
-                      {/* Manage Visits */}
-                      <button
-                        type="button"
-                        className="admin-btn admin-btn-ghost admin-btn-sm"
-                        style={{
-                          padding: 6,
-                        }}
-                        onClick={() =>
-                          setVisitModal(buildVisitModalState(booking))
-                        }
-                        title="Manage Visits & Parts"
-                        disabled={!canOpenManageVisits(booking.status)}
-                      >
-                        <span
-                          className="material-symbols-outlined"
+                        {/* Status */}
+                        <select
+                          className="admin-input admin-select"
                           style={{
-                            fontSize: 16,
+                            height: 30,
+                            fontSize: 11,
+                            width: 125,
+                            padding: "0 22px 0 8px",
                           }}
+                          value={booking.status}
+                          onChange={(event) =>
+                            handleStatusChange(booking._id, event.target.value, booking)
+                          }
+                          disabled={updatingId === booking._id || booking.status === "CANCELLED"}
                         >
-                          build
-                        </span>
-                      </button>
+                          {STATUS_ACTIONS.map((action) => (
+                            <option key={action} value={action}>
+                              {getStatusLabel(action)}
+                            </option>
+                          ))}
+                        </select>
 
-                      {/* Job Sheet */}
-                      <button
-                        type="button"
-                        className="admin-btn admin-btn-primary admin-btn-sm"
-                        style={{
-                          padding:
-                            "6px 10px",
-                        }}
-                        title="Print Job Sheet"
-                        onClick={async () => {
-                          try {
-                            const response =
-                              await fetch(
+                        {/* Add Note */}
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn-ghost admin-btn-sm"
+                          style={{
+                            padding: 6,
+                          }}
+                          onClick={() => {
+                            setNoteModal(booking._id);
+                            setNoteText("");
+                          }}
+                          title="Add Admin Note"
+                        >
+                          <span
+                            className="material-symbols-outlined"
+                            style={{
+                              fontSize: 16,
+                            }}
+                          >
+                            sticky_note_2
+                          </span>
+                        </button>
+
+                        {/* Manage Visits */}
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn-ghost admin-btn-sm"
+                          style={{
+                            padding: 6,
+                          }}
+                          onClick={() => setVisitModal(buildVisitModalState(booking))}
+                          title="Manage Visits & Parts"
+                          disabled={!canOpenManageVisits(booking.status)}
+                        >
+                          <span
+                            className="material-symbols-outlined"
+                            style={{
+                              fontSize: 16,
+                            }}
+                          >
+                            build
+                          </span>
+                        </button>
+
+                        {/* Job Sheet */}
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn-primary admin-btn-sm"
+                          style={{
+                            padding: "6px 10px",
+                          }}
+                          title="Print Job Sheet"
+                          onClick={async () => {
+                            try {
+                              const response = await fetch(
                                 `${API_URL}/admin/bookings/${booking._id}`,
                                 {
                                   headers: {
                                     Authorization: `Bearer ${token}`,
                                   },
-                                }
+                                },
                               );
 
-                            const data =
-                              await response.json();
+                              const data = await response.json();
 
-                            if (
-                              !response.ok
-                            ) {
-                              throw new Error(
-                                data?.message ||
-                                  "Failed to load booking"
+                              if (!response.ok) {
+                                throw new Error(data?.message || "Failed to load booking");
+                              }
+
+                              openJobSheet(data);
+                            } catch (error) {
+                              console.error("Failed to print job sheet:", error);
+
+                              alert(
+                                error instanceof Error
+                                  ? error.message
+                                  : "Failed to print job sheet",
                               );
                             }
-
-                            openJobSheet(data);
-                          } catch (error) {
-                            console.error(
-                              "Failed to print job sheet:",
-                              error
-                            );
-
-                            alert(
-                              error instanceof Error
-                                ? error.message
-                                : "Failed to print job sheet"
-                            );
-                          }
-                        }}
-                      >
-                        <span
-                          className="material-symbols-outlined"
-                          style={{
-                            fontSize: 16,
                           }}
                         >
-                          print
-                        </span>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
+                          <span
+                            className="material-symbols-outlined"
+                            style={{
+                              fontSize: 16,
+                            }}
+                          >
+                            print
+                          </span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
                 );
               })
             )}
@@ -1359,33 +1203,22 @@ export default function AdminBookingsPage() {
                 type="button"
                 className="admin-pagination-btn"
                 disabled={page <= 1}
-                onClick={() =>
-                  setPage(page - 1)
-                }
+                onClick={() => setPage(page - 1)}
               >
                 ‹
               </button>
 
               {Array.from(
                 {
-                  length: Math.min(
-                    totalPages,
-                    5
-                  ),
+                  length: Math.min(totalPages, 5),
                 },
-                (_, index) => index + 1
+                (_, index) => index + 1,
               ).map((pageNumber) => (
                 <button
                   key={pageNumber}
                   type="button"
-                  className={`admin-pagination-btn ${
-                    page === pageNumber
-                      ? "active"
-                      : ""
-                  }`}
-                  onClick={() =>
-                    setPage(pageNumber)
-                  }
+                  className={`admin-pagination-btn ${page === pageNumber ? "active" : ""}`}
+                  onClick={() => setPage(pageNumber)}
                 >
                   {pageNumber}
                 </button>
@@ -1394,12 +1227,8 @@ export default function AdminBookingsPage() {
               <button
                 type="button"
                 className="admin-pagination-btn"
-                disabled={
-                  page >= totalPages
-                }
-                onClick={() =>
-                  setPage(page + 1)
-                }
+                disabled={page >= totalPages}
+                onClick={() => setPage(page + 1)}
               >
                 ›
               </button>
@@ -1417,12 +1246,7 @@ export default function AdminBookingsPage() {
             setNoteText("");
           }}
         >
-          <div
-            className="admin-modal"
-            onClick={(event) =>
-              event.stopPropagation()
-            }
-          >
+          <div className="admin-modal" onClick={(event) => event.stopPropagation()}>
             <div className="admin-modal-header">
               <h2>Add Admin Note</h2>
 
@@ -1434,9 +1258,7 @@ export default function AdminBookingsPage() {
                   setNoteText("");
                 }}
               >
-                <span className="material-symbols-outlined">
-                  close
-                </span>
+                <span className="material-symbols-outlined">close</span>
               </button>
             </div>
 
@@ -1445,11 +1267,7 @@ export default function AdminBookingsPage() {
                 className="admin-input admin-textarea"
                 placeholder="Enter your note..."
                 value={noteText}
-                onChange={(event) =>
-                  setNoteText(
-                    event.target.value
-                  )
-                }
+                onChange={(event) => setNoteText(event.target.value)}
               />
             </div>
 
@@ -1489,12 +1307,7 @@ export default function AdminBookingsPage() {
             }
           }}
         >
-          <div
-            className="admin-modal"
-            onClick={(event) =>
-              event.stopPropagation()
-            }
-          >
+          <div className="admin-modal" onClick={(event) => event.stopPropagation()}>
             <div className="admin-modal-header">
               <h2>Cancel Booking</h2>
 
@@ -1507,9 +1320,7 @@ export default function AdminBookingsPage() {
                   setCancellationReason("");
                 }}
               >
-                <span className="material-symbols-outlined">
-                  close
-                </span>
+                <span className="material-symbols-outlined">close</span>
               </button>
             </div>
 
@@ -1525,20 +1336,15 @@ export default function AdminBookingsPage() {
                 style={{
                   margin: 0,
                   fontSize: 13,
-                  color:
-                    "var(--admin-text-dim)",
+                  color: "var(--admin-text-dim)",
                   lineHeight: 1.5,
                 }}
               >
-                You are cancelling this booking
-                as an admin. Please provide the
-                cancellation reason.
+                You are cancelling this booking as an admin. Please provide the cancellation reason.
               </p>
 
               <div>
-                <label className="admin-label">
-                  Cancellation Reason
-                </label>
+                <label className="admin-label">Cancellation Reason</label>
 
                 <textarea
                   className="admin-input admin-textarea"
@@ -1546,11 +1352,7 @@ export default function AdminBookingsPage() {
                   maxLength={500}
                   value={cancellationReason}
                   disabled={cancelling}
-                  onChange={(event) =>
-                    setCancellationReason(
-                      event.target.value
-                    )
-                  }
+                  onChange={(event) => setCancellationReason(event.target.value)}
                   style={{
                     minHeight: 110,
                     resize: "vertical",
@@ -1562,8 +1364,7 @@ export default function AdminBookingsPage() {
                     marginTop: 5,
                     textAlign: "right",
                     fontSize: 11,
-                    color:
-                      "var(--admin-text-muted)",
+                    color: "var(--admin-text-muted)",
                   }}
                 >
                   {cancellationReason.length}/500
@@ -1587,17 +1388,10 @@ export default function AdminBookingsPage() {
               <button
                 type="button"
                 className="admin-btn admin-btn-primary"
-                disabled={
-                  cancelling ||
-                  !cancellationReason.trim()
-                }
-                onClick={
-                  handleAdminCancellation
-                }
+                disabled={cancelling || !cancellationReason.trim()}
+                onClick={handleAdminCancellation}
               >
-                {cancelling
-                  ? "Cancelling..."
-                  : "Cancel Booking"}
+                {cancelling ? "Cancelling..." : "Cancel Booking"}
               </button>
             </div>
           </div>

@@ -27,7 +27,11 @@ describe("admin settlement API", () => {
     await prepareSettlements("admin-jwt", { settlementDate: "2026-11-10" });
     await approveSettlement("admin-jwt", "s1");
     await markSettlementPayable("admin-jwt", "s1", { notes: "Reviewed" });
-    await addSettlementAdjustment("admin-jwt", "s1", { amount: -12.5, reason: "Correction", idempotencyKey: "8a47277d-61d0-42b0-aab9-7252ecf9db27" });
+    await addSettlementAdjustment("admin-jwt", "s1", {
+      amount: -12.5,
+      reason: "Correction",
+      idempotencyKey: "8a47277d-61d0-42b0-aab9-7252ecf9db27",
+    });
     await rejectSettlement("admin-jwt", "s1", { reason: "Duplicate batch" });
     await recordSettlementPayment("admin-jwt", "s1", {
       paymentReference: "TX-101",
@@ -59,7 +63,11 @@ describe("admin settlement API", () => {
     expect(JSON.parse(String(calls[2][1].body))).toEqual({ settlementDate: "2026-11-10" });
     expect(calls[3][1].body).toBeUndefined();
     expect(JSON.parse(String(calls[4][1].body))).toEqual({ notes: "Reviewed" });
-    expect(JSON.parse(String(calls[5][1].body))).toEqual({ amount: -12.5, reason: "Correction", idempotencyKey: "8a47277d-61d0-42b0-aab9-7252ecf9db27" });
+    expect(JSON.parse(String(calls[5][1].body))).toEqual({
+      amount: -12.5,
+      reason: "Correction",
+      idempotencyKey: "8a47277d-61d0-42b0-aab9-7252ecf9db27",
+    });
     expect(JSON.parse(String(calls[6][1].body))).toEqual({ reason: "Duplicate batch" });
     expect(JSON.parse(String(calls[7][1].body))).toEqual({
       paymentReference: "TX-101",
@@ -67,17 +75,36 @@ describe("admin settlement API", () => {
       successful: false,
       failureReason: "Bank rejected transfer",
     });
-    expect(JSON.parse(String(calls[8][1].body))).toEqual({ status: "DISPUTED", notes: "Amount mismatch" });
+    expect(JSON.parse(String(calls[8][1].body))).toEqual({
+      status: "DISPUTED",
+      notes: "Amount mismatch",
+    });
     expect(JSON.parse(String(calls[9][1].body))).toEqual({ reason: "Payment withdrawn" });
   });
 
   it("exposes only state-valid actions, including the paid-reference reconciliation rule", () => {
     const base = { _id: "s1", auditTrail: [] } as unknown as TechnicianSettlement;
-    expect(getSettlementActions({ ...base, status: "PREPARED" })).toEqual(["approve", "reject", "cancel"]);
-    expect(getSettlementActions({ ...base, status: "APPROVED" })).toEqual(["payable", "adjustment", "cancel"]);
-    expect(getSettlementActions({ ...base, status: "PAYABLE" })).toEqual(["payment", "adjustment", "cancel"]);
-    expect(getSettlementActions({ ...base, status: "PAID", paymentReference: "TX-1" })).toEqual(["reconcile"]);
-    expect(getSettlementActions({ ...base, status: "RECONCILED", paymentReference: "TX-1" })).toEqual(["reconcile"]);
+    expect(getSettlementActions({ ...base, status: "PREPARED" })).toEqual([
+      "approve",
+      "reject",
+      "cancel",
+    ]);
+    expect(getSettlementActions({ ...base, status: "APPROVED" })).toEqual([
+      "payable",
+      "adjustment",
+      "cancel",
+    ]);
+    expect(getSettlementActions({ ...base, status: "PAYABLE" })).toEqual([
+      "payment",
+      "adjustment",
+      "cancel",
+    ]);
+    expect(getSettlementActions({ ...base, status: "PAID", paymentReference: "TX-1" })).toEqual([
+      "reconcile",
+    ]);
+    expect(
+      getSettlementActions({ ...base, status: "RECONCILED", paymentReference: "TX-1" }),
+    ).toEqual(["reconcile"]);
     expect(getSettlementActions({ ...base, status: "PAID", paymentReference: " " })).toEqual([]);
     expect(getSettlementActions({ ...base, status: "PREPARATION_FAILED" })).toEqual([]);
   });

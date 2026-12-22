@@ -20,11 +20,13 @@ type FollowUp = {
   resolution?: string;
   createdAt?: string;
   ownerId?: AdminUser | string | null;
-  bookingId?: {
-    _id?: string;
-    status?: string;
-    addressData?: { text?: string; zip?: string };
-  } | string;
+  bookingId?:
+    | {
+        _id?: string;
+        status?: string;
+        addressData?: { text?: string; zip?: string };
+      }
+    | string;
   feedbackId?: {
     rating?: number;
     resolved?: boolean;
@@ -40,11 +42,13 @@ type FeedbackEntry = {
   comment?: string;
   createdAt?: string;
   userId?: AdminUser | string | null;
-  bookingId?: {
-    _id?: string;
-    status?: string;
-    addressData?: { text?: string; zip?: string };
-  } | string;
+  bookingId?:
+    | {
+        _id?: string;
+        status?: string;
+        addressData?: { text?: string; zip?: string };
+      }
+    | string;
 };
 
 type AdminFeedbackView = "all" | "recovery";
@@ -69,14 +73,8 @@ export default function AdminFeedbackPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil((view === "all" ? feedbackTotal : total) / 20),
-  );
-  const openCount = useMemo(
-    () => items.filter((item) => item.status === "OPEN").length,
-    [items],
-  );
+  const totalPages = Math.max(1, Math.ceil((view === "all" ? feedbackTotal : total) / 20));
+  const openCount = useMemo(() => items.filter((item) => item.status === "OPEN").length, [items]);
 
   const loadFollowUps = async (opts?: { keepMessage?: boolean }) => {
     if (!token) return;
@@ -93,9 +91,7 @@ export default function AdminFeedbackPage() {
       setTotal(Number(data.total) || 0);
       if (!opts?.keepMessage) setMessage("");
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Could not load recovery queue.",
-      );
+      setMessage(error instanceof Error ? error.message : "Could not load recovery queue.");
     } finally {
       setLoading(false);
     }
@@ -115,9 +111,7 @@ export default function AdminFeedbackPage() {
       setFeedbackTotal(Number(data.total) || 0);
       setMessage("");
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Could not load customer feedback.",
-      );
+      setMessage(error instanceof Error ? error.message : "Could not load customer feedback.");
     } finally {
       setLoading(false);
     }
@@ -150,9 +144,7 @@ export default function AdminFeedbackPage() {
           ? item.ownerId
           : "",
     );
-    setDueDate(
-      item.dueDate ? new Date(item.dueDate).toISOString().slice(0, 10) : "",
-    );
+    setDueDate(item.dueDate ? new Date(item.dueDate).toISOString().slice(0, 10) : "");
     setResolution(item.resolution || "");
     setMessage("");
   };
@@ -188,9 +180,7 @@ export default function AdminFeedbackPage() {
       setMessage(markResolved ? "Case resolved." : "Follow-up updated.");
       await loadFollowUps({ keepMessage: true });
     } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Could not update follow-up.",
-      );
+      setMessage(error instanceof Error ? error.message : "Could not update follow-up.");
     } finally {
       setSaving(false);
     }
@@ -204,9 +194,7 @@ export default function AdminFeedbackPage() {
 
   const bookingLabel = (item: FollowUp) => {
     if (!item.bookingId || typeof item.bookingId === "string") {
-      return typeof item.bookingId === "string"
-        ? item.bookingId.slice(-6).toUpperCase()
-        : "—";
+      return typeof item.bookingId === "string" ? item.bookingId.slice(-6).toUpperCase() : "—";
     }
     return (item.bookingId._id || "").slice(-6).toUpperCase() || "—";
   };
@@ -247,14 +235,18 @@ export default function AdminFeedbackPage() {
       </div>
 
       <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-        {([
-          ["all", "All feedback"],
-          ["recovery", "Needs follow-up"],
-        ] as const).map(([key, label]) => (
+        {(
+          [
+            ["all", "All feedback"],
+            ["recovery", "Needs follow-up"],
+          ] as const
+        ).map(([key, label]) => (
           <button
             key={key}
             type="button"
-            className={view === key ? "admin-btn admin-btn-primary" : "admin-btn admin-btn-secondary"}
+            className={
+              view === key ? "admin-btn admin-btn-primary" : "admin-btn admin-btn-secondary"
+            }
             onClick={() => {
               setView(key);
               setPage(1);
@@ -272,16 +264,18 @@ export default function AdminFeedbackPage() {
         </div>
       ) : null}
 
-      {view === "recovery" ? <div className="admin-stats-grid" style={{ marginBottom: 24 }}>
-        <div className="admin-card admin-metric-card">
-          <div className="admin-metric-label">Queue total</div>
-          <div className="admin-metric-value">{total}</div>
+      {view === "recovery" ? (
+        <div className="admin-stats-grid" style={{ marginBottom: 24 }}>
+          <div className="admin-card admin-metric-card">
+            <div className="admin-metric-label">Queue total</div>
+            <div className="admin-metric-value">{total}</div>
+          </div>
+          <div className="admin-card admin-metric-card">
+            <div className="admin-metric-label">Open on this page</div>
+            <div className="admin-metric-value">{openCount}</div>
+          </div>
         </div>
-        <div className="admin-card admin-metric-card">
-          <div className="admin-metric-label">Open on this page</div>
-          <div className="admin-metric-value">{openCount}</div>
-        </div>
-      </div> : (
+      ) : (
         <div className="admin-stats-grid" style={{ marginBottom: 24 }}>
           <div className="admin-card admin-metric-card">
             <div className="admin-metric-label">Feedback entries</div>
@@ -290,22 +284,24 @@ export default function AdminFeedbackPage() {
         </div>
       )}
 
-      {view === "recovery" ? <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
-        <select
-          className="admin-input admin-select"
-          value={status}
-          onChange={(event) => {
-            setStatus(event.target.value as (typeof STATUSES)[number]);
-            setPage(1);
-          }}
-        >
-          {STATUSES.map((value) => (
-            <option key={value} value={value}>
-              {value}
-            </option>
-          ))}
-        </select>
-      </div> : null}
+      {view === "recovery" ? (
+        <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
+          <select
+            className="admin-input admin-select"
+            value={status}
+            onChange={(event) => {
+              setStatus(event.target.value as (typeof STATUSES)[number]);
+              setPage(1);
+            }}
+          >
+            {STATUSES.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
 
       {view === "all" ? (
         loading ? (
@@ -341,13 +337,27 @@ export default function AdminFeedbackPage() {
                         <small>{user?.phone || "—"}</small>
                       </td>
                       <td>
-                        #{(booking?._id || (typeof item.bookingId === "string" ? item.bookingId : "")).slice(-6).toUpperCase() || "—"}
-                        {booking?.status ? <><br /><small>{booking.status}</small></> : null}
+                        #
+                        {(
+                          booking?._id || (typeof item.bookingId === "string" ? item.bookingId : "")
+                        )
+                          .slice(-6)
+                          .toUpperCase() || "—"}
+                        {booking?.status ? (
+                          <>
+                            <br />
+                            <small>{booking.status}</small>
+                          </>
+                        ) : null}
                       </td>
                       <td>{item.rating}/5</td>
                       <td>{item.resolved ? "Yes" : "No"}</td>
                       <td>{item.comment?.trim() || "No comment"}</td>
-                      <td>{item.createdAt ? new Date(item.createdAt).toLocaleDateString("en-IN") : "—"}</td>
+                      <td>
+                        {item.createdAt
+                          ? new Date(item.createdAt).toLocaleDateString("en-IN")
+                          : "—"}
+                      </td>
                     </tr>
                   );
                 })}
@@ -403,14 +413,10 @@ export default function AdminFeedbackPage() {
                     </td>
                     <td>{owner || "Unassigned"}</td>
                     <td>
-                      {item.dueDate
-                        ? new Date(item.dueDate).toLocaleDateString("en-IN")
-                        : "—"}
+                      {item.dueDate ? new Date(item.dueDate).toLocaleDateString("en-IN") : "—"}
                     </td>
                     <td>
-                      <span
-                        className={`admin-badge admin-badge-${item.status.toLowerCase()}`}
-                      >
+                      <span className={`admin-badge admin-badge-${item.status.toLowerCase()}`}>
                         {item.status}
                       </span>
                     </td>
@@ -440,7 +446,8 @@ export default function AdminFeedbackPage() {
         }}
       >
         <span style={{ fontSize: 13, color: "var(--admin-text-dim)" }}>
-          {view === "all" ? feedbackTotal : total} total {view === "all" ? "feedback entries" : "follow-ups"}
+          {view === "all" ? feedbackTotal : total} total{" "}
+          {view === "all" ? "feedback entries" : "follow-ups"}
         </span>
         <div style={{ display: "flex", gap: 8 }}>
           <button
@@ -486,9 +493,7 @@ export default function AdminFeedbackPage() {
               }}
             >
               <div>
-                <h3 style={{ fontSize: 18, fontWeight: 800 }}>
-                  Recovery follow-up
-                </h3>
+                <h3 style={{ fontSize: 18, fontWeight: 800 }}>Recovery follow-up</h3>
                 <p
                   style={{
                     fontSize: 13,
@@ -517,8 +522,7 @@ export default function AdminFeedbackPage() {
                 {selected.feedbackId?.resolved ? "Yes" : "No"}
               </p>
               <p>
-                <strong>Comment:</strong>{" "}
-                {selected.feedbackId?.comment || "No comment"}
+                <strong>Comment:</strong> {selected.feedbackId?.comment || "No comment"}
               </p>
             </div>
 
@@ -588,9 +592,7 @@ export default function AdminFeedbackPage() {
               ) : (
                 <div className="admin-card" style={{ padding: 12 }}>
                   <strong>Closed</strong>
-                  <p style={{ marginTop: 8 }}>
-                    {selected.resolution || "No resolution recorded."}
-                  </p>
+                  <p style={{ marginTop: 8 }}>{selected.resolution || "No resolution recorded."}</p>
                 </div>
               )}
             </div>
