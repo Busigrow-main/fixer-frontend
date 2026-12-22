@@ -168,7 +168,7 @@ Shell: `admin/layout.tsx` (sidebar nav, admin auth guard via `AuthContext`). Log
 | Leads `/admin/leads` | `admin/leads/page.tsx` | — | `/leads` | leads |
 | Feedback & recovery `/admin/feedback` | `admin/feedback/page.tsx` | — | `/admin/feedback`, `/admin/feedback-follow-ups[/:id]`, `/admin/users` (owners) | feedback |
 | Pending & overdue `/admin/ops` | `admin/ops/page.tsx` | — | `/admin/ops/overdue`, `/admin/ops/settings`, `/admin/ops/bookings/:id/pending-work` | ops |
-| ERP cases `/admin/erp` | `admin/erp/page.tsx` | — | `/erp/worklist`, `/erp/case-timeline?bookingId=`, `/erp/readiness[?bookingId=]`, `/erp/change-preview?bookingId&newStart&newEnd`, `/erp/close?date=`, `/case-promises?bookingId=` | erp, case-promise |
+| ERP cases `/admin/erp` | `admin/erp/page.tsx` | — | `/erp/worklist`, `/erp/case-timeline?bookingId=`, `/erp/readiness[?bookingId=]`, `/erp/change-preview?bookingId&newStart&newEnd`, `/erp/close?date=`, `/case-promises?bookingId=`, `/admin/people/pay-run-shadow?date=` | erp, case-promise, people |
 | Staff slot change-preview | `admin/components/StaffSlotModal.tsx` (reschedule) | `lib/admin-schedule.ts` | `GET /erp/change-preview?bookingId&newStart&newEnd` | erp |
 | Technicians `/admin/technicians` | `admin/technicians/page.tsx`, `admin/technicians/[id]/page.tsx` | — | `/admin/technicians[/:id\|/:id/details\|/:id/verification[/request]\|/:id/{activate,deactivate,approve,reject}]`, `/admin/technicians/verifications/:doc/{approve,reject}` | technicians |
 | Part requests `/admin/part-requests` | `admin/part-requests/page.tsx` | `lib/admin-part-requests-api.ts` | `/admin/part-requests` + `/quarantine` + `/:id/{approve,deny,cancel,issue,handover,consume,returns}` | visits (admin part requests) |
