@@ -68,13 +68,24 @@ export const when = (value?: string | null) =>
       })
     : "—";
 
+/** 2026-12-21 or a moment → 21 Dec */
+export const dayTime = (value: string) =>
+  new Date(value.length === 10 ? `${value}T00:00:00+05:30` : value).toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+  });
+
+/** 9:11 am, and 9 am on the hour */
 export const clock = (value?: string | null) =>
   value
-    ? new Date(value).toLocaleTimeString("en-IN", {
-        timeZone: "Asia/Kolkata",
-        hour: "numeric",
-        minute: "2-digit",
-      })
+    ? new Date(value)
+        .toLocaleTimeString("en-IN", {
+          timeZone: "Asia/Kolkata",
+          hour: "numeric",
+          minute: "2-digit",
+        })
+        .replace(":00", "")
     : "—";
 
 /** YYYY-MM-DD in India, whatever the computer's own time zone is. */
@@ -96,6 +107,9 @@ export const hours = (minutes?: number | null) =>
 /** PARTIALLY_RECEIVED → Partially received */
 export const words = (code?: string | null) =>
   code ? (code[0] + code.slice(1).toLowerCase()).replace(/_/g, " ") : "—";
+
+/** UPI stays in capitals; CASH → Cash */
+export const methodName = (code?: string | null) => (code === "UPI" ? "UPI" : words(code));
 
 export const shortId = (id?: string | null) => (id ? `#${id.slice(-6).toUpperCase()}` : "—");
 

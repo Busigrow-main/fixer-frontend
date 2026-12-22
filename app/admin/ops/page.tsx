@@ -47,7 +47,7 @@ const emptyThresholds: Thresholds = {
 };
 
 export default function AdminOpsPage() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [rows, setRows] = useState<OverdueRow[]>([]);
   const [total, setTotal] = useState(0);
   const [reason, setReason] = useState<(typeof REASONS)[number]>("ALL");
@@ -203,6 +203,7 @@ export default function AdminOpsPage() {
         </div>
       ) : null}
 
+      {user?.role === "ADMIN" && (
       <div className="admin-card" style={{ padding: 16, marginBottom: 20 }}>
         <h3 style={{ fontSize: 14, fontWeight: 800, marginBottom: 12 }}>
           Configurable thresholds
@@ -255,6 +256,7 @@ export default function AdminOpsPage() {
           Save thresholds
         </button>
       </div>
+      )}
 
       <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
         <select

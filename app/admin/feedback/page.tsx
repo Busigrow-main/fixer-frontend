@@ -50,7 +50,7 @@ type FeedbackEntry = {
 type AdminFeedbackView = "all" | "recovery";
 
 export default function AdminFeedbackPage() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [view, setView] = useState<AdminFeedbackView>("all");
   const [items, setItems] = useState<FollowUp[]>([]);
   const [total, setTotal] = useState(0);
@@ -59,6 +59,8 @@ export default function AdminFeedbackPage() {
   const [status, setStatus] = useState<(typeof STATUSES)[number]>("OPEN");
   const [page, setPage] = useState(1);
   const [admins, setAdmins] = useState<AdminUser[]>([]);
+  // Only an admin may list users; support staff can take a case themselves.
+  const owners = user && user.role !== "ADMIN" ? [user] : admins;
   const [selected, setSelected] = useState<FollowUp | null>(null);
   const [ownerId, setOwnerId] = useState("");
   const [dueDate, setDueDate] = useState("");
@@ -127,7 +129,7 @@ export default function AdminFeedbackPage() {
   }, [token, page, status, view]);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || user?.role !== "ADMIN") return;
     fetch(`${API}/admin/users?page=1&limit=100`, {
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -137,7 +139,7 @@ export default function AdminFeedbackPage() {
         setAdmins(users.filter((user: AdminUser) => user.role === "ADMIN"));
       })
       .catch(() => setAdmins([]));
-  }, [token]);
+  }, [token, user]);
 
   const openFollowUp = (item: FollowUp) => {
     setSelected(item);
@@ -530,7 +532,10 @@ export default function AdminFeedbackPage() {
                   disabled={selected.status === "RESOLVED"}
                 >
                   <option value="">Unassigned</option>
-                  {admins.map((admin) => (
+                  {ownerId && !owners.some((admin) => admin._id === ownerId) && (
+                    <option value={ownerId}>Current owner</option>
+                  )}
+                  {owners.map((admin) => (
                     <option key={admin._id} value={admin._id}>
                       {admin.fullName || admin.phone || admin._id}
                     </option>

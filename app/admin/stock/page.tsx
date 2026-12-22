@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/app/context/AuthContext";
-import { fromPaise, hasRole, istDay, refName, shortId, when, words } from "@/app/lib/erp";
+import { fromPaise, dayTime, hasRole, refName, shortId, when, words } from "@/app/lib/erp";
 import {
   Act,
   Badge,
@@ -13,6 +13,8 @@ import {
   PageHead,
   PartPicker,
   Tabs,
+  num,
+  useTab,
   useActions,
   useLoad,
 } from "../components/erp-ui";
@@ -38,30 +40,28 @@ type Order = {
   createdAt: string;
 };
 
-type Tab = "levels" | "orders" | "suppliers" | "counts" | "credits" | "costs" | "moves";
+const TABS = [
+  { value: "levels" as const, label: "Stock" },
+  { value: "counts" as const, label: "Counts" },
+  { value: "orders" as const, label: "Purchase orders" },
+  { value: "suppliers" as const, label: "Suppliers" },
+  { value: "credits" as const, label: "Supplier credits" },
+  { value: "costs" as const, label: "Job costs" },
+  { value: "moves" as const, label: "History" },
+];
+
 export default function StockPage() {
   const { user } = useAuth();
-  const [tab, setTab] = useState<Tab>("levels");
   const approver = hasRole(user, "FINANCE");
+  const tabs = TABS.filter((t) => approver || t.value !== "costs");
+  const tab = useTab(tabs);
   return (
     <div className="erp-stack">
       <PageHead
         title="Stock and purchasing"
         note="What is on the shelf, what it cost, what is on order, and what went wrong."
       />
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { value: "levels", label: "Stock" },
-          { value: "counts", label: "Counts" },
-          { value: "orders", label: "Purchase orders" },
-          { value: "suppliers", label: "Suppliers" },
-          { value: "credits", label: "Supplier credits" },
-          ...(approver ? [{ value: "costs" as const, label: "Job costs" }] : []),
-          { value: "moves", label: "History" },
-        ]}
-      />
+      <Tabs value={tab} tabs={tabs} />
       {tab === "levels" && <Levels />}
       {tab === "counts" && <Counts approver={approver} />}
       {tab === "orders" && <Orders approver={approver} />}
@@ -184,7 +184,10 @@ function Levels() {
           {
             label: "Units with no cost",
             value: load.data?.unitsWithoutCost ?? "—",
-            note: "Profit is too high until these have a cost",
+            bad: !!load.data?.unitsWithoutCost,
+            note: load.data?.unitsWithoutCost
+              ? "Profit shows too high until these have a cost"
+              : undefined,
           },
         ]}
       />
@@ -210,7 +213,7 @@ function Levels() {
       <DataTable
         load={load}
         empty="No parts found."
-        head={["Part", "Free", "Reserved", "Faulty", "Average cost", ""]}
+        head={["Part", num("Free"), num("Reserved"), num("Faulty"), num("Average cost"), ""]}
         rows={load.data?.data.map((part) => ({
           key: part._id,
           cells: [
@@ -261,7 +264,16 @@ function Counts({ approver }: { approver: boolean }) {
       <DataTable
         load={load}
         empty="No counts yet. Start one from the Stock tab."
-        head={["Counted", "Part", "System had", "Found", "Difference", "Reason", "Status", ""]}
+        head={[
+          "Counted",
+          "Part",
+          num("System had"),
+          num("Found"),
+          num("Difference"),
+          "Reason",
+          "Status",
+          "",
+        ]}
         rows={load.data?.map((c) => ({
           key: c._id,
           cells: [
@@ -352,24 +364,26 @@ function Orders({ approver }: { approver: boolean }) {
           }}
           busy={busy}
         />
-      ) : (
-        <div>
-          <Act main onClick={() => setAdding(true)}>
-            New purchase order
-          </Act>
-        </div>
-      )}
+      ) : null}
       <DataTable
+        title="Purchase orders"
+        action={
+          !adding && (
+            <Act main onClick={() => setAdding(true)}>
+              New purchase order
+            </Act>
+          )
+        }
         load={load}
         empty="No purchase orders yet."
-        head={["Order", "Supplier", "Parts", "Total", "Status", ""]}
+        head={["Order", "Supplier", "Parts", num("Total"), "Status", ""]}
         rows={load.data?.map((order) => ({
           key: order._id,
           cells: [
             <div key="n">
-              <strong>{order.number}</strong>
-              <div className="erp-dim">{when(order.createdAt)}</div>
-              {order.expectedAt && <div className="erp-dim">Due {istDay(order.expectedAt)}</div>}
+              <strong className="erp-nowrap">{order.number}</strong>
+              <div className="erp-dim">{dayTime(order.createdAt)}</div>
+              {order.expectedAt && <div className="erp-dim">Due {dayTime(order.expectedAt)}</div>}
             </div>,
             refName(order.supplierId),
             <div key="l">
@@ -450,8 +464,7 @@ function NewOrder({
     return <Notice bad>Add a supplier first, in the Suppliers tab.</Notice>;
   return (
     <form
-      className="admin-card erp-stack"
-      style={{ padding: 20 }}
+      className="erp-panel"
       onSubmit={(event) => {
         event.preventDefault();
         void onSave({
@@ -466,8 +479,8 @@ function NewOrder({
         });
       }}
     >
-      <h3 style={{ fontWeight: 800 }}>New purchase order</h3>
-      <div className="erp-row">
+      <h3>New purchase order</h3>
+      <div className="erp-fields">
         <label>
           <span className="admin-label">Supplier</span>
           <select
@@ -557,37 +570,38 @@ function Suppliers() {
   return (
     <>
       {ui}
-      <div>
-        <Act
-          main
-          onClick={() =>
-            ask({
-              title: "Add a supplier",
-              fields: [
-                { name: "name", label: "Name" },
-                { name: "phone", label: "Phone", optional: true },
-                { name: "gstin", label: "GSTIN", optional: true },
-              ],
-              confirm: "Add supplier",
-              submit: (v) =>
-                send("POST", "admin/stock/suppliers", {
-                  name: v.name,
-                  phone: v.phone || undefined,
-                  gstin: v.gstin.toUpperCase() || undefined,
-                }),
-            })
-          }
-        >
-          Add supplier
-        </Act>
-      </div>
       <DataTable
+        title="Suppliers"
+        action={
+          <Act
+            main
+            onClick={() =>
+              ask({
+                title: "Add a supplier",
+                fields: [
+                  { name: "name", label: "Name" },
+                  { name: "phone", label: "Phone", optional: true },
+                  { name: "gstin", label: "GSTIN", optional: true },
+                ],
+                confirm: "Add supplier",
+                submit: (v) =>
+                  send("POST", "admin/stock/suppliers", {
+                    name: v.name,
+                    phone: v.phone || undefined,
+                    gstin: v.gstin.toUpperCase() || undefined,
+                  }),
+              })
+            }
+          >
+            Add supplier
+          </Act>
+        }
         load={load}
         empty="No suppliers yet."
         head={["Name", "Phone", "GSTIN"]}
         rows={load.data?.map((s) => ({
           key: s._id,
-          cells: [s.name, s.phone || "—", s.gstin || "—"],
+          cells: [<strong key="n">{s.name}</strong>, s.phone || "—", s.gstin || "—"],
         }))}
       />
     </>
@@ -615,7 +629,7 @@ function Credits({ approver }: { approver: boolean }) {
       <DataTable
         load={load}
         empty="No parts sent back to suppliers."
-        head={["Sent back", "Supplier", "Part", "Expected", "Received", "Status", ""]}
+        head={["Sent back", "Supplier", "Part", num("Expected"), num("Received"), "Status", ""]}
         rows={load.data?.map((c) => ({
           key: c._id,
           cells: [
@@ -678,18 +692,17 @@ function Credits({ approver }: { approver: boolean }) {
 }
 
 function JobCosts() {
-  const load =
-    useLoad<
-      {
-        _id: string;
-        bookingId: string;
-        kind: string;
-        amountPaise: number;
-        reason: string;
-        status: string;
-        createdAt: string;
-      }[]
-    >("admin/stock/expenses");
+  const load = useLoad<
+    {
+      _id: string;
+      bookingId: string;
+      kind: string;
+      amountPaise: number;
+      reason: string;
+      status: string;
+      createdAt: string;
+    }[]
+  >("admin/stock/expenses");
   const { run, send, busy, ui } = useActions(load.reload);
   const decide = (id: string, decision: string) =>
     void run(() => send("PUT", `admin/stock/expenses/${id}/decide`, { decision }), "Saved.");
@@ -699,7 +712,7 @@ function JobCosts() {
       <DataTable
         load={load}
         empty="No travel, revisit or other job costs yet. Add them on a booking."
-        head={["Added", "Booking", "Kind", "Amount", "Reason", "Status", ""]}
+        head={["Added", "Booking", "Kind", num("Amount"), "Reason", "Status", ""]}
         rows={load.data?.map((e) => ({
           key: e._id,
           cells: [
@@ -748,7 +761,7 @@ function Moves() {
       title="Latest stock changes from purchases, counts, faulty units and consumables"
       load={load}
       empty="Nothing yet."
-      head={["When", "Part", "What", "Stock", "Faulty", "Value", "Reason"]}
+      head={["When", "Part", "What", num("Stock"), num("Faulty"), num("Value"), "Reason"]}
       rows={load.data?.map((e) => ({
         key: e._id,
         cells: [

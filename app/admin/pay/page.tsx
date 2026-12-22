@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/app/context/AuthContext";
 import {
   addDays,
+  dayTime,
   fromRupees,
   hours,
   istDay,
@@ -19,9 +20,13 @@ import {
   Badge,
   Cards,
   DataTable,
+  Loading,
   Notice,
   PageHead,
+  Filter,
   Tabs,
+  num,
+  useTab,
   technicianOptions,
   useActions,
   useLoad,
@@ -96,25 +101,21 @@ const labelIn = (list: { value: string; label: string }[], value: string) =>
 const payText = (t: Terms) =>
   `${labelIn(MODES, t.mode)}${t.monthlyAmount ? `, ${fromRupees(t.monthlyAmount)} a month` : ""}${t.hourlyRate ? `, ${fromRupees(t.hourlyRate)} an hour` : ""}`;
 
-type Tab = "requests" | "terms" | "rates" | "statement";
+const TABS = [
+  { value: "requests" as const, label: "Pay requests" },
+  { value: "terms" as const, label: "Pay types" },
+  { value: "rates" as const, label: "Job rates" },
+  { value: "statement" as const, label: "Statement" },
+];
 export default function PayPage() {
-  const [tab, setTab] = useState<Tab>("requests");
+  const tab = useTab(TABS);
   return (
     <div className="erp-stack">
       <PageHead
         title="Pay"
         note="How each technician is paid, corrections, and statements. A second person approves every change."
       />
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { value: "requests", label: "Pay requests" },
-          { value: "terms", label: "Pay types" },
-          { value: "rates", label: "Job rates" },
-          { value: "statement", label: "Statement" },
-        ]}
-      />
+      <Tabs value={tab} tabs={TABS} />
       {tab === "requests" && <Requests />}
       {tab === "terms" && <TermsTab />}
       {tab === "rates" && <Rates />}
@@ -139,10 +140,11 @@ function Requests() {
     <>
       {ui}
       <div className="erp-row erp-between">
-        <Tabs
+        <Filter
+          label="Requests to show"
           value={status}
           onChange={setStatus}
-          tabs={[
+          options={[
             { value: "OPEN", label: "To decide" },
             { value: "APPROVED", label: "Approved" },
             { value: "REJECTED", label: "Rejected" },
@@ -162,7 +164,7 @@ function Requests() {
               })
             }
           >
-            Monthly pay
+            Work out monthly pay
           </Act>
           <Act
             main
@@ -200,7 +202,7 @@ function Requests() {
         </div>
       </div>
       {month && (
-        <div className="admin-card" style={{ padding: 16 }}>
+        <div className="erp-panel" style={{ gap: 4 }}>
           <strong>
             {month.proposed.length} proposed, {month.skipped.length} skipped
           </strong>
@@ -213,19 +215,21 @@ function Requests() {
       )}
       <DataTable
         load={load}
-        empty="Nothing here."
-        head={["Asked", "Technician", "Amount", "Reason", "Status", ""]}
+        empty={status === "OPEN" ? "Nothing waiting for a decision." : "No requests here."}
+        head={["Asked", "Technician", num("Amount"), "Reason", "Status", ""]}
         rows={load.data?.map((r) => ({
           key: r._id,
           cells: [
             when(r.createdAt),
-            refName(r.technicianId),
+            <strong key="who">{refName(r.technicianId)}</strong>,
             <strong key="amount">{r.amount == null ? "Not set" : fromRupees(r.amount)}</strong>,
             <div key="reason">
               {r.reason}
               {r.earningId && (
                 <div className="erp-dim">
-                  About: {r.earningId.description || words(r.earningId.type)}{" "}
+                  About:{" "}
+                  {r.earningId.description?.replace(/ for [0-9a-f]{24}$/, "") ||
+                    words(r.earningId.type)}{" "}
                   {fromRupees(r.earningId.amount)}
                 </div>
               )}
@@ -365,12 +369,12 @@ function TermsTab() {
                     {t.employmentType === "FIXXER_STAFF" ? "Fixxer staff" : "Partner"}
                   </div>
                 </div>,
-                now ? payText(now) : "Per job (not set)",
+                now ? payText(now) : "Per job (standard)",
                 next.length
                   ? next.map((row) => (
                       <div key={row._id} className="erp-row">
                         <span>
-                          {payText(row)} from {row.effectiveFrom}
+                          {payText(row)} from {dayTime(row.effectiveFrom)}
                         </span>
                         <Badge code={row.status}>
                           {row.status === "DRAFT" ? "Needs approval" : "Approved"}
@@ -508,7 +512,7 @@ function Rates() {
       <DataTable
         load={load}
         empty="No rate cards. The standard rates apply."
-        head={["Version", "For", "Labour", "Fixxer parts", "Starts", "Status", ""]}
+        head={["Version", "For", num("Labour"), num("Fixxer parts"), "Starts", "Status", ""]}
         rows={load.data?.map((card) => ({
           key: card._id,
           cells: [
@@ -516,7 +520,7 @@ function Rates() {
             labelIn(APPLIES, card.appliesTo),
             `${card.labourPercent}%`,
             `${card.partsPercent}%`,
-            istDay(card.effectiveFrom),
+            dayTime(card.effectiveFrom),
             <Badge key="status" code={card.status} />,
             card.status === "DRAFT" && user?.role === "ADMIN" && (
               <div className="erp-row" key="actions">
@@ -579,41 +583,47 @@ function StatementTab() {
   );
   return (
     <>
-      <div className="admin-card erp-row" style={{ padding: 16 }}>
-        <label>
-          <span className="admin-label">Technician</span>
-          <select
-            className="admin-input"
-            value={technicianId}
-            onChange={(e) => setTechnician(e.target.value)}
-          >
-            <option value="">Choose</option>
-            {technicianOptions(technicians).map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className="admin-label">From</span>
-          <input
-            className="admin-input"
-            type="date"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-          />
-        </label>
-        <label>
-          <span className="admin-label">To</span>
-          <input
-            className="admin-input"
-            type="date"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-          />
-        </label>
+      <div className="erp-panel">
+        <div className="erp-fields">
+          <label>
+            <span className="admin-label">Technician</span>
+            <select
+              className="admin-input"
+              value={technicianId}
+              onChange={(e) => setTechnician(e.target.value)}
+            >
+              <option value="">Choose</option>
+              {technicianOptions(technicians).map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span className="admin-label">From</span>
+            <input
+              className="admin-input"
+              type="date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+          </label>
+          <label>
+            <span className="admin-label">To</span>
+            <input
+              className="admin-input"
+              type="date"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </label>
+        </div>
       </div>
+      {!technicianId && (
+        <div className="erp-empty">Choose a technician to see what they earned and were paid.</div>
+      )}
+      {load.loading && <Loading />}
       {load.error && <Notice bad>{load.error}</Notice>}
       {data && (
         <>
@@ -632,12 +642,12 @@ function StatementTab() {
           <DataTable
             title="Earnings"
             empty="Nothing earned in this period."
-            head={["Date", "What for", "Job", "Amount", "State"]}
+            head={["Date", "What for", "Job", num("Amount"), "State"]}
             rows={data.lines.map((line) => ({
               key: line._id,
               cells: [
                 when(line.earnedAt),
-                line.description || words(line.type),
+                line.description?.replace(/ for [0-9a-f]{24}$/, "") || words(line.type),
                 line.bookingId ? (
                   <Link key="job" href={`/admin/bookings/${line.bookingId}`}>
                     {shortId(line.bookingId)}
@@ -659,12 +669,12 @@ function StatementTab() {
           <DataTable
             title="Settlements"
             empty="No settlements in this period."
-            head={["Date", "Amount", "Status"]}
+            head={["Date", num("Amount"), "Status"]}
             rows={data.settlements.map((s) => ({
               key: s._id,
               cells: [
                 <Link key="s" href={`/admin/settlements/${s._id}`}>
-                  {s.settlementDate}
+                  {dayTime(s.settlementDate)}
                 </Link>,
                 fromRupees(s.netPayable),
                 <Badge key="status" code={s.status} />,

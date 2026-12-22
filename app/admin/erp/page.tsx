@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
 import {
   STAFF_ROLES,
@@ -10,6 +10,7 @@ import {
   istDay,
   istMoment,
   refName,
+  dayTime,
   shortId,
   when,
   words,
@@ -22,7 +23,9 @@ import {
   DataTable,
   Notice,
   PageHead,
-  Tabs,
+  Filter,
+  Icon,
+  Loading,
   useActions,
   useLoad,
 } from "../components/erp-ui";
@@ -87,6 +90,16 @@ type Ready = {
   shortlist?: { technicianId: string; name?: string; why?: string[] }[];
 };
 
+const EVENT_ICONS: Record<string, string> = {
+  BOOKING: "calendar_add_on",
+  ARRIVAL: "location_on",
+  VISIT: "home_repair_service",
+  CONTACT: "call",
+  PROMISE: "handshake",
+  PART: "build",
+  MONEY: "payments",
+  PAY: "account_balance_wallet",
+};
 const roleLabel = (role?: string) => STAFF_ROLES.find((r) => r.value === role)?.label ?? "Support";
 const OWNERS = STAFF_ROLES.filter((r) => r.value !== "BRANCH_OWNER");
 const PROMISE_TYPES = [
@@ -101,7 +114,7 @@ const PROMISE_TYPES = [
 
 export default function ErpPage() {
   return (
-    <Suspense fallback={<div className="admin-card erp-empty">Loading…</div>}>
+    <Suspense fallback={<Loading />}>
       <Desk />
     </Suspense>
   );
@@ -109,9 +122,14 @@ export default function ErpPage() {
 
 function Desk() {
   const bookingId = useSearchParams().get("bookingId");
-  const router = useRouter();
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
+  if (bookingId)
+    return (
+      <div className="erp-stack">
+        <Case key={bookingId} id={bookingId} />
+      </div>
+    );
   return (
     <div className="erp-stack">
       <PageHead
@@ -124,12 +142,11 @@ function Desk() {
           onSubmit={(event) => {
             event.preventDefault();
             setQuery(text.trim());
-            router.push("/admin/erp");
           }}
         >
           <input
             className="admin-input"
-            style={{ width: 280 }}
+            style={{ width: 290 }}
             type="search"
             aria-label="Find a case"
             placeholder="Phone, name, serial or invoice number"
@@ -137,16 +154,10 @@ function Desk() {
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
-          <button className="admin-btn admin-btn-secondary admin-btn-sm">Find</button>
+          <button className="admin-btn admin-btn-secondary">Find</button>
         </form>
       </PageHead>
-      {bookingId ? (
-        <Case key={bookingId} id={bookingId} />
-      ) : query ? (
-        <Results query={query} onClear={() => setQuery("")} />
-      ) : (
-        <TodoList />
-      )}
+      {query ? <Results query={query} onClear={() => setQuery("")} /> : <TodoList />}
     </div>
   );
 }
@@ -161,15 +172,16 @@ function TodoList() {
       <Cards
         items={[
           { label: "To do", value: data?.total ?? "—" },
-          { label: "Overdue", value: data?.overdue ?? "—" },
+          { label: "Overdue", value: data?.overdue ?? "—", bad: !!data?.overdue },
         ]}
       />
       <div className="erp-row erp-between">
         {teams.length > 1 ? (
-          <Tabs
+          <Filter
+            label="Team"
             value={team}
             onChange={setTeam}
-            tabs={[
+            options={[
               { value: "", label: "Everyone" },
               ...teams.map((role) => ({ value: role as string, label: roleLabel(role) })),
             ]}
@@ -202,10 +214,18 @@ function TodoList() {
               item.technicianName ?? "—",
               roleLabel(item.ownerRole),
               <div key="d">
-                {item.overdue && <Badge code="OVERDUE" />}{" "}
-                {item.dueAt ? when(item.dueAt) : `Since ${when(item.since)}`}
+                <span className={item.overdue ? "erp-bad" : undefined}>
+                  {item.dueAt ? when(item.dueAt) : "No due time"}
+                </span>
+                <div className="erp-dim">
+                  {item.overdue ? "Overdue" : item.since && `Waiting since ${dayTime(item.since)}`}
+                </div>
               </div>,
-              <Link key="go" href={item.href} className="admin-btn admin-btn-primary admin-btn-sm">
+              <Link
+                key="go"
+                href={item.href}
+                className="admin-btn admin-btn-secondary admin-btn-sm"
+              >
                 Open
               </Link>,
             ],
@@ -246,7 +266,7 @@ function Results({ query, onClear }: { query: string; onClear: () => void }) {
             [row.productDetails?.serialNumber, row.jobDetails?.invoiceNumber]
               .filter(Boolean)
               .join(", ") || "—",
-            words(row.status),
+            <Badge key="s" code={row.status} />,
           ],
         }))}
       />
@@ -289,36 +309,79 @@ function Case({ id }: { id: string }) {
     return (
       <>
         <Notice bad>{load.error}</Notice>
-        <Link href="/admin/erp">Back to the to-do list</Link>
+        <Link href="/admin/erp" className="erp-back">
+          <Icon name="arrow_back" />
+          To-do list
+        </Link>
       </>
     );
+  const addPromise = () =>
+    ask({
+      title: "Add a promise",
+      note: "Write down what the customer was told, who must do it, and by when.",
+      fields: [
+        {
+          name: "type",
+          label: "Kind",
+          type: "select",
+          options: PROMISE_TYPES.map((value) => ({ value, label: words(value) })),
+        },
+        { name: "description", label: "What was promised", type: "textarea" },
+        OWNER_FIELD(),
+        ...DUE_FIELDS(),
+      ],
+      confirm: "Add promise",
+      submit: (v) =>
+        send("POST", "case-promises", {
+          bookingId: id,
+          type: v.type,
+          description: v.description,
+          ownerRole: v.ownerRole,
+          dueAt: istMoment(v.day, v.time),
+        }),
+    });
   return (
     <>
-      <div className="erp-row">
-        <Link href="/admin/erp" className="admin-btn admin-btn-secondary admin-btn-sm">
-          Back to the to-do list
-        </Link>
-        <Link href={`/admin/bookings/${id}`} className="admin-btn admin-btn-primary admin-btn-sm">
-          Open booking
-        </Link>
-        {hasRole(user, "DISPATCH") && (
+      <div className="erp-head">
+        <div>
+          <Link href="/admin/erp" className="erp-back">
+            <Icon name="arrow_back" />
+            To-do list
+          </Link>
+          <h2>
+            Case {shortId(id)}
+            {data && <Badge code={data.booking.status} />}
+          </h2>
+        </div>
+        <div className="erp-row">
+          {hasRole(user, "DISPATCH") && (
+            <Link
+              href={`/admin/schedule?booking=${id}${data?.booking.scheduledStart ? `&date=${istDay(data.booking.scheduledStart)}` : ""}`}
+              className="admin-btn admin-btn-secondary admin-btn-sm"
+            >
+              Open schedule
+            </Link>
+          )}
           <Link
-            href={`/admin/schedule?booking=${id}${data?.booking.scheduledStart ? `&date=${istDay(data.booking.scheduledStart)}` : ""}`}
+            href={`/admin/bookings/${id}`}
             className="admin-btn admin-btn-secondary admin-btn-sm"
           >
-            Open schedule
+            Open booking
           </Link>
-        )}
+        </div>
       </div>
       {ui}
       <Cards
         items={[
-          {
-            label: `Case ${shortId(id)}`,
-            value: words(data?.booking.status),
-            note: data?.booking.contactPhone,
-          },
           { label: "Service", value: refName(data?.booking.serviceId) },
+          {
+            label: "Customer phone",
+            value: data?.booking.contactPhone ? (
+              <a href={`tel:${data.booking.contactPhone}`}>{data.booking.contactPhone}</a>
+            ) : (
+              "—"
+            ),
+          },
           {
             label: "Technician",
             value: refName(data?.booking.technicianId),
@@ -332,53 +395,28 @@ function Case({ id }: { id: string }) {
         ]}
       />
       {!!ready.data?.shortlist?.length && (
-        <div className="admin-card" style={{ padding: 16, fontSize: 13 }}>
-          <strong>Technicians who could take it</strong>
-          {ready.data.shortlist.map((t) => (
-            <div key={t.technicianId}>
-              {t.name || shortId(t.technicianId)}
-              {t.why?.length ? `: ${t.why.join(", ")}` : ""}
-            </div>
-          ))}
-        </div>
-      )}
-      {canPromise && (
-        <div>
-          <Act
-            main
-            onClick={() =>
-              ask({
-                title: "Add a promise",
-                note: "Write down what the customer was told, who must do it, and by when.",
-                fields: [
-                  {
-                    name: "type",
-                    label: "Kind",
-                    type: "select",
-                    options: PROMISE_TYPES.map((value) => ({ value, label: words(value) })),
-                  },
-                  { name: "description", label: "What was promised", type: "textarea" },
-                  OWNER_FIELD(),
-                  ...DUE_FIELDS(),
-                ],
-                confirm: "Add promise",
-                submit: (v) =>
-                  send("POST", "case-promises", {
-                    bookingId: id,
-                    type: v.type,
-                    description: v.description,
-                    ownerRole: v.ownerRole,
-                    dueAt: istMoment(v.day, v.time),
-                  }),
-              })
-            }
-          >
-            Add promise
-          </Act>
-        </div>
+        <DataTable
+          title="Technicians who could take it"
+          empty=""
+          head={["Technician", "Why"]}
+          rows={ready.data.shortlist.map((t) => ({
+            key: t.technicianId,
+            cells: [
+              <strong key="n">{t.name || shortId(t.technicianId)}</strong>,
+              t.why?.join(", ") || "—",
+            ],
+          }))}
+        />
       )}
       <DataTable
         title="Promises"
+        action={
+          canPromise && (
+            <Act main onClick={addPromise}>
+              Add promise
+            </Act>
+          )
+        }
         load={load}
         empty="No promises on this case."
         head={["Promise", "Team", "Due", "Calls and messages", "Status", ""]}
@@ -392,10 +430,10 @@ function Case({ id }: { id: string }) {
             </div>,
             roleLabel(p.ownerRole),
             <div key="d">
-              {p.status === "PENDING" && p.dueAt && new Date(p.dueAt) < new Date() && (
-                <Badge code="OVERDUE" />
-              )}{" "}
               {when(p.dueAt)}
+              {p.status === "PENDING" && p.dueAt && new Date(p.dueAt) < new Date() && (
+                <div className="erp-bad">Overdue</div>
+              )}
             </div>,
             p.contacts?.length
               ? p.contacts.map((c, i) => (
@@ -486,16 +524,23 @@ function Case({ id }: { id: string }) {
           ],
         }))}
       />
-      <DataTable
-        title="Everything that happened"
-        load={load}
-        empty="Nothing recorded yet."
-        head={["When", "What", "Details"]}
-        rows={data?.events.map((event, index) => ({
-          key: `${event.at}-${index}`,
-          cells: [when(event.at), event.title, event.detail || "—"],
-        }))}
-      />
+      {data && (
+        <section className="erp-section">
+          <div className="erp-section-head">
+            <h3>Everything that happened</h3>
+          </div>
+          <ol className="erp-timeline">
+            {data.events.map((event, index) => (
+              <li key={`${event.at}-${index}`}>
+                <Icon name={EVENT_ICONS[event.kind] ?? "edit_note"} />
+                <strong>{event.title}</strong>
+                <time dateTime={event.at}>{when(event.at)}</time>
+                {event.detail && <p className="erp-dim">{event.detail}</p>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </>
   );
 }

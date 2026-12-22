@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
@@ -201,7 +201,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   if (loading) {
     return (
       <div
-        className="admin-shell"
+        className={`admin-shell admin-theme-${theme}`}
         style={{
           alignItems: "center",
           justifyContent: "center",
@@ -366,7 +366,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         </header>
 
-        <div className="admin-content">{children}</div>
+        <div className="admin-content">
+          <Suspense>{children}</Suspense>
+        </div>
       </main>
 
       <style jsx>{`

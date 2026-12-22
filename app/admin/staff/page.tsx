@@ -161,12 +161,10 @@ function AccessForm({
     );
   };
   return (
-    <form className="admin-card erp-stack" style={{ padding: 20 }} onSubmit={submit}>
-      <h3 style={{ fontWeight: 800 }}>
-        {account ? `Access for ${account.fullName || account.phone}` : "Add staff"}
-      </h3>
+    <form className="erp-panel" onSubmit={submit}>
+      <h3>{account ? `Access for ${account.fullName || account.phone}` : "Add staff"}</h3>
       {!account && (
-        <div className="erp-row">
+        <div className="erp-fields">
           <label>
             <span className="admin-label">Full name</span>
             <input className="admin-input" name="fullName" required maxLength={100} />
@@ -199,7 +197,7 @@ function AccessForm({
       <fieldset>
         <legend className="admin-label">What they do</legend>
         {STAFF_ROLES.map((role) => (
-          <label key={role.value} className="erp-row" style={{ padding: "4px 0" }}>
+          <label key={role.value} className="erp-check">
             <input
               type="checkbox"
               checked={roles.includes(role.value)}
@@ -213,7 +211,7 @@ function AccessForm({
       <fieldset>
         <legend className="admin-label">Branches</legend>
         {branches.map((branch) => (
-          <label key={branch._id} className="erp-row" style={{ padding: "4px 0" }}>
+          <label key={branch._id} className="erp-check">
             <input
               type="checkbox"
               checked={ids.includes(branch._id)}

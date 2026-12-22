@@ -10,10 +10,11 @@ import {
   hasRole,
   istDay,
   istMoment,
+  methodName,
   when,
   words,
 } from "@/app/lib/erp";
-import { Act, Badge, DataTable, Notice, useActions, useLoad } from "./erp-ui";
+import { Act, Badge, DataTable, Notice, num, useActions, useLoad } from "./erp-ui";
 
 const METHODS = [
   { value: "CASH", label: "Cash" },
@@ -67,7 +68,7 @@ export default function BookingMoney({
     rows.filter((r) => r.kind === "REFUND").reduce((sum, r) => sum + Math.abs(r.amount), 0);
 
   return (
-    <section id="payment" className="admin-card erp-stack" style={{ padding: 20 }}>
+    <section id="payment" className="admin-card erp-stack" style={{ padding: 20, gap: 16 }}>
       <h3 style={{ fontSize: 16, fontWeight: 800 }}>Payment and job costs</h3>
       {ui}
       <div className="erp-row">
@@ -250,12 +251,12 @@ export default function BookingMoney({
       <DataTable
         load={receipts}
         empty="No payment recorded yet."
-        head={["When", "What", "Amount", "Reference"]}
+        head={["When", "What", num("Amount"), "Reference"]}
         rows={receipts.data?.map((r) => ({
           key: r._id,
           cells: [
             when(r.recordedAt),
-            `${words(r.method) === "Upi" ? "UPI" : words(r.method)} ${r.kind === "REFUND" ? "refund" : "payment"}`,
+            `${methodName(r.method)} ${r.kind === "REFUND" ? "refund" : "payment"}`,
             fromPaise(r.amount),
             r.reason || r.reference || "—",
           ],
@@ -265,7 +266,7 @@ export default function BookingMoney({
         <DataTable
           title="Job costs"
           empty=""
-          head={["For", "Amount", "Reason", "Status"]}
+          head={["For", num("Amount"), "Reason", "Status"]}
           rows={expenses.data.map((e) => ({
             key: e._id,
             cells: [

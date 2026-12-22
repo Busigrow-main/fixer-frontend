@@ -3,8 +3,19 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/app/context/AuthContext";
-import { fromPaise, hasRole, refName, shortId, when } from "@/app/lib/erp";
-import { Act, Badge, DataTable, PageHead, Tabs, useActions, useLoad } from "../components/erp-ui";
+import { dayTime, fromPaise, hasRole, methodName, refName, shortId, when } from "@/app/lib/erp";
+import {
+  Act,
+  Badge,
+  DataTable,
+  Filter,
+  PageHead,
+  Tabs,
+  num,
+  useActions,
+  useLoad,
+  useTab,
+} from "../components/erp-ui";
 
 type Receipt = {
   _id: string;
@@ -34,26 +45,22 @@ type Board = {
   }[];
 };
 
+const TABS = [
+  { value: "cash" as const, label: "Cash handover" },
+  { value: "bank" as const, label: "Bank statement" },
+];
+
 export default function MoneyPage() {
   const { user } = useAuth();
-  const [tab, setTab] = useState<"cash" | "bank">("cash");
   const finance = hasRole(user, "FINANCE");
+  const tab = useTab(finance ? TABS : TABS.slice(0, 1));
   return (
     <div className="erp-stack">
       <PageHead
         title="Cash and bank"
         note="Count the cash technicians bring in, and match payments to the bank statement."
       />
-      {finance && (
-        <Tabs
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { value: "cash", label: "Cash handover" },
-            { value: "bank", label: "Bank statement" },
-          ]}
-        />
-      )}
+      {finance && <Tabs value={tab} tabs={TABS} />}
       {tab === "cash" ? <Cash finance={finance} /> : <Bank />}
     </div>
   );
@@ -69,11 +76,11 @@ function Cash({ finance }: { finance: boolean }) {
         title="Cash still with technicians"
         load={load}
         empty="Nobody is holding cash."
-        head={["Technician", "Cash", "Jobs", ""]}
+        head={["Technician", num("Cash"), "Jobs", ""]}
         rows={load.data?.cashInHand.map((row) => ({
           key: row.technicianId ?? "none",
           cells: [
-            row.technicianName,
+            <strong key="name">{row.technicianName}</strong>,
             <strong key="total">{fromPaise(row.total)}</strong>,
             row.receipts.map((r) => (
               <div key={r._id}>
@@ -103,11 +110,11 @@ function Cash({ finance }: { finance: boolean }) {
         title="Handovers"
         load={load}
         empty="No handovers yet."
-        head={["Day", "Technician", "Expected", "Counted", "Short", "Status", ""]}
+        head={["Day", "Technician", num("Expected"), num("Counted"), num("Short"), "Status", ""]}
         rows={load.data?.handovers.map((row) => ({
           key: row._id,
           cells: [
-            row.localDate,
+            dayTime(row.localDate),
             refName(row.technicianId),
             fromPaise(row.expected),
             fromPaise(row.counted),
@@ -218,7 +225,7 @@ function Bank() {
         .map((r) => ({
           value: `RECEIPT:${r._id}`,
           amount: Math.abs(r.amount),
-          label: `${r.kind === "REFUND" ? "Refund" : "Payment"} ${fromPaise(r.amount)}, ${r.method} ${r.reference ?? ""}, booking ${shortId(r.bookingId)}, ${when(r.recordedAt)}`,
+          label: `${r.kind === "REFUND" ? "Refund" : "Payment"} ${fromPaise(r.amount)}, ${methodName(r.method)} ${r.reference ?? ""}, booking ${shortId(r.bookingId)}, ${when(r.recordedAt)}`,
         })),
       ...(amount < 0 ? (load.data?.payouts ?? []) : []).map((p) => ({
         value: `PAYOUT_ATTEMPT:${p._id}`,
@@ -236,8 +243,7 @@ function Bank() {
     <>
       {ui}
       <form
-        className="admin-card erp-row"
-        style={{ padding: 16, alignItems: "flex-end" }}
+        className="erp-panel"
         onSubmit={(event) => {
           event.preventDefault();
           if (!file) return;
@@ -246,37 +252,42 @@ function Bank() {
           }, "Statement imported. Lines you had already were skipped.");
         }}
       >
-        <label>
-          <span className="admin-label">Account name</span>
-          <input
-            className="admin-input"
-            required
-            placeholder="HDFC current"
-            value={account}
-            onChange={(event) => setAccount(event.target.value)}
-          />
-        </label>
-        <label>
-          <span className="admin-label">Statement (CSV)</span>
-          <input
-            className="admin-input"
-            type="file"
-            accept=".csv,text/csv"
-            required
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-          />
-        </label>
-        <button className="admin-btn admin-btn-primary" disabled={busy}>
-          Import
-        </button>
-        <small className="erp-dim">
-          The first line must name the columns: date, amount (or credit and debit), narration, ref.
-        </small>
+        <h3>Import a bank statement</h3>
+        <div className="erp-fields">
+          <label>
+            <span className="admin-label">Account name</span>
+            <input
+              className="admin-input"
+              required
+              placeholder="HDFC current"
+              value={account}
+              onChange={(event) => setAccount(event.target.value)}
+            />
+          </label>
+          <label>
+            <span className="admin-label">Statement (CSV)</span>
+            <input
+              className="admin-input"
+              type="file"
+              accept=".csv,text/csv"
+              required
+              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+            />
+          </label>
+          <button className="admin-btn admin-btn-primary" disabled={busy}>
+            Import statement
+          </button>
+        </div>
+        <p className="erp-dim">
+          Download the statement as CSV. The first line must name the columns: date, amount (or
+          credit and debit), narration, ref.
+        </p>
       </form>
-      <Tabs
+      <Filter
+        label="Statement lines to show"
         value={status}
         onChange={setStatus}
-        tabs={[
+        options={[
           { value: "UNMATCHED", label: "Not matched" },
           { value: "PARTIAL", label: "Partly matched" },
           { value: "MATCHED", label: "Matched" },
@@ -288,7 +299,7 @@ function Bank() {
         title="Statement lines"
         load={load}
         empty="No lines here."
-        head={["Date", "Amount", "Details", "Status", ""]}
+        head={["Date", num("Amount"), "Details", "Status", ""]}
         rows={load.data?.lines.map((line) => {
           const left = line.amount - line.matched.reduce((sum, m) => sum + m.amount, 0);
           const options = candidates(left);
@@ -297,7 +308,7 @@ function Bank() {
             key: line._id,
             cells: [
               <div key="date">
-                {line.valueDate}
+                {dayTime(line.valueDate)}
                 <div className="erp-dim">{line.account}</div>
               </div>,
               <strong key="amount">{fromPaise(line.amount)}</strong>,
@@ -370,7 +381,7 @@ function Bank() {
         title="UPI and card payments not seen in the bank yet"
         load={load}
         empty="Every payment is matched."
-        head={["Recorded", "Booking", "Type", "Amount", "Reference"]}
+        head={["Recorded", "Booking", "Type", num("Amount"), "Reference"]}
         rows={load.data?.receipts.map((r) => ({
           key: r._id,
           cells: [
@@ -378,7 +389,7 @@ function Bank() {
             <Link key="b" href={`/admin/bookings/${r.bookingId}`}>
               {shortId(r.bookingId)}
             </Link>,
-            `${r.method}${r.kind === "REFUND" ? " refund" : ""}`,
+            `${methodName(r.method)}${r.kind === "REFUND" ? " refund" : ""}`,
             fromPaise(r.amount),
             r.reference || "—",
           ],

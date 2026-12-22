@@ -226,6 +226,7 @@ html[data-admin-theme="dark"] {
 /* ─── Main Content ───────────────────────────────────────────── */
 .admin-main {
   flex: 1;
+  min-width: 0;
   margin-left: var(--admin-sidebar-w);
   min-height: 100vh;
 }
@@ -486,11 +487,13 @@ html[data-admin-theme="dark"] {
   white-space: nowrap;
 }
 
-.admin-btn-primary {
+/* .admin-shell in front, or the global button reset above wins and turns these grey. */
+.admin-shell .admin-btn-primary {
   background: var(--admin-accent);
   color: #fff;
+  border-color: var(--admin-accent);
 }
-.admin-btn-primary:hover {
+.admin-shell .admin-btn-primary:hover {
   background: var(--admin-accent-hover);
   transform: translateY(-1px);
   box-shadow: 0 4px 20px rgba(200, 16, 46, 0.25);
@@ -507,7 +510,7 @@ html[data-admin-theme="dark"] {
   border-color: var(--admin-accent);
 }
 
-.admin-btn-ghost {
+.admin-shell .admin-btn-ghost {
   background: transparent;
   color: var(--admin-text-dim);
   border-color: transparent;
@@ -524,7 +527,7 @@ html[data-admin-theme="dark"] {
   border-radius: 8px;
 }
 
-.admin-btn-danger {
+.admin-shell .admin-btn-danger {
   background: var(--admin-error-soft);
   color: var(--admin-error);
   border-color: transparent;
@@ -1606,9 +1609,10 @@ html[data-admin-theme="dark"] {
 /* ─── ERP screens ────────────────────────────────────────────── */
 
 .erp-stack {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 
 .erp-row {
@@ -1620,40 +1624,520 @@ html[data-admin-theme="dark"] {
 
 .erp-between {
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px 16px;
 }
 
 .erp-dim {
-  font-size: 13px;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.45;
   color: var(--admin-text-dim);
 }
 
-.erp-notice {
-  padding: 12px 16px;
-  font-size: 13px;
-  font-weight: 600;
+.erp-bad { color: var(--admin-error); }
+.erp-good { color: var(--admin-success); }
+.erp-warn { color: var(--admin-warning); }
+
+.erp-icon.material-symbols-outlined {
+  font-size: 18px;
+  flex: none;
 }
 
+/* Heading of a page */
+.erp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.erp-head h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.erp-head p {
+  margin-top: 4px;
+  max-width: 68ch;
+  font-size: 13px;
+  color: var(--admin-text-dim);
+}
+.erp-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--admin-text-dim);
+}
+.erp-back:hover { color: var(--admin-text); }
+
+/* Page sections, as links */
+.erp-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--admin-border);
+}
+.erp-tabs a {
+  padding: 10px 12px;
+  border-bottom: 2px solid transparent;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--admin-text-dim);
+}
+.erp-tabs a:hover { color: var(--admin-text); }
+.erp-tabs a[aria-current="page"] {
+  color: var(--admin-text);
+  border-bottom-color: var(--admin-accent);
+}
+
+/* Filter above a list */
+.erp-filter {
+  display: inline-flex;
+  align-self: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--admin-surface-3);
+}
+.erp-filter label {
+  position: relative;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--admin-text-dim);
+  cursor: pointer;
+}
+.erp-filter label:hover { color: var(--admin-text); }
+.erp-filter label:has(:checked) {
+  background: var(--admin-surface);
+  color: var(--admin-text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.erp-filter input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.erp-tabs a:focus-visible,
+.erp-back:focus-visible,
+.erp-table a:focus-visible,
+.erp-filter label:has(:focus-visible) {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: -2px;
+}
+
+/* Key numbers, side by side in one panel */
+.erp-stats {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+  background: var(--admin-surface);
+}
+.erp-stats > div {
+  flex: 1 1 140px;
+  margin: -1px 0 0 -1px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--admin-border);
+  border-left: 1px solid var(--admin-border);
+}
+.erp-stats dt {
+  font-size: 12.5px;
+  color: var(--admin-text-dim);
+}
+.erp-stats dt + dd {
+  margin-top: 2px;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A titled list */
+.erp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.erp-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 30px;
+}
+.erp-section h3,
+.erp-panel h3 {
+  font-size: 15px;
+  font-weight: 700;
+}
+.erp-stack > * + .erp-section:has(h3) { margin-top: 8px; }
+.erp-fields > .admin-btn { justify-self: start; }
+
+.erp-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  align-items: start;
+  gap: 20px;
+}
+
+.erp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+  background: var(--admin-surface);
+}
+.erp-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  align-items: end;
+  gap: 14px;
+}
+.erp-stack .admin-label,
+.erp-dialog .admin-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--admin-text-dim);
+}
+.erp-stack .admin-input,
+.erp-dialog .admin-input {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+}
+.erp-stack textarea.admin-input,
+.erp-dialog textarea.admin-input {
+  height: auto;
+  min-height: 72px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+.erp-stack .admin-input[type="file"] { padding: 9px 12px; }
+.erp-check {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 6px 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+.erp-check input { accent-color: var(--admin-accent); }
+
+/* Messages */
+.erp-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--admin-text);
+}
+.erp-notice-good { background: var(--admin-success-soft); }
+.erp-notice-good .erp-icon { color: var(--admin-success); }
+.erp-notice-bad { background: var(--admin-error-soft); }
+.erp-notice-bad .erp-icon { color: var(--admin-error); }
+.erp-notice a { text-decoration: underline; text-underline-offset: 2px; }
+
+.erp-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 4px 8px 4px 4px;
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+  background: var(--admin-surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  transform: translateX(-50%);
+}
+.erp-toast .erp-notice { background: none; }
+
 .erp-empty {
-  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 20px;
+  border: 1px dashed var(--admin-border-hover);
+  border-radius: 14px;
   text-align: center;
   font-size: 13px;
   color: var(--admin-text-dim);
 }
+.erp-empty .erp-icon { font-size: 24px; }
 
+.erp-loading {
+  overflow: hidden;
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+  background: var(--admin-surface);
+}
+.erp-loading > div {
+  padding: 18px 16px;
+  border-bottom: 1px solid var(--admin-border);
+}
+.erp-loading > div:last-child { border-bottom: 0; }
+.erp-loading > div::before {
+  content: "";
+  display: block;
+  width: 62%;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--admin-surface-3);
+  animation: erp-pulse 1.4s ease-in-out infinite;
+}
+.erp-loading > div:nth-child(even)::before { width: 44%; }
+@keyframes erp-pulse {
+  50% { opacity: 0.45; }
+}
+
+/* Tables */
+.erp-table-wrap { border-radius: 14px; }
+.erp-table th { padding: 10px 16px; }
 .erp-table td {
   max-width: 340px;
+  padding: 11px 16px;
+  line-height: 1.45;
+  color: var(--admin-text);
   white-space: normal;
   overflow-wrap: anywhere;
-  vertical-align: top;
+  vertical-align: baseline;
 }
+.erp-table td:first-child { font-weight: 400; }
+.erp-nowrap { white-space: nowrap; }
+.erp-table .erp-num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.erp-table .erp-end { text-align: right; }
+.erp-table .erp-end .erp-row { justify-content: flex-end; }
+.erp-table a:not(.admin-btn) {
+  font-weight: 600;
+  text-underline-offset: 2px;
+}
+.erp-table a:not(.admin-btn):hover { text-decoration: underline; }
+.erp-table a.admin-btn-secondary { color: var(--admin-text); }
+.erp-table a.admin-btn-secondary:hover { color: #fff; }
+.erp-table .admin-badge { padding: 3px 9px; }
+
+/* In a list the main action is tinted; solid red is for the one main action of a page. */
+.admin-shell .erp-table .admin-btn-primary:not(:hover) {
+  background-color: var(--admin-accent-soft) !important;
+  border-color: transparent !important;
+  color: var(--admin-accent) !important;
+}
+.admin-shell.admin-theme-dark .erp-table .admin-btn-primary:not(:hover) {
+  color: #ff8fa1 !important;
+}
+
+.erp-icon-btn.admin-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+}
+.erp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 1px 2px 1px 10px;
+  border-radius: 8px;
+  background: var(--admin-surface-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.erp-chip .erp-icon { display: block; font-size: 16px; }
+.erp-chip:not(:has(button)) { padding-right: 10px; }
+
+/* One day of one technician on the shift plan */
+.erp-table tr:has(.erp-shift) td { vertical-align: middle; }
+.admin-shell .erp-shift {
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px dashed var(--admin-border-hover);
+  border-radius: 8px;
+  background: none;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--admin-text-dim);
+}
+.admin-shell .erp-shift-work {
+  border: 1px solid transparent !important;
+  background: var(--admin-info-soft) !important;
+  color: var(--admin-text);
+}
+.admin-shell .erp-shift-leave {
+  border: 1px solid transparent !important;
+  background: var(--admin-warning-soft) !important;
+  color: var(--admin-text);
+}
+
+/* The daily close, as a checklist */
+.erp-checks {
+  overflow: hidden;
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+  background: var(--admin-surface);
+  font-size: 13.5px;
+}
+.erp-checks li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  padding: 10px 16px;
+}
+.erp-checks li + li { border-top: 1px solid var(--admin-border); }
+.erp-checks li > div { flex: 1; }
+.erp-checks .erp-icon { display: block; font-size: 20px; }
+
+/* What happened on a case, newest first */
+.erp-timeline {
+  padding: 18px;
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+  background: var(--admin-surface);
+}
+.erp-timeline li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  gap: 2px 12px;
+  padding-bottom: 18px;
+  font-size: 13px;
+}
+.erp-timeline li:last-child { padding-bottom: 0; }
+.erp-timeline li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 30px;
+  bottom: 0;
+  left: 14.5px;
+  width: 1px;
+  background: var(--admin-border);
+}
+.erp-timeline .erp-icon {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--admin-surface-3);
+  color: var(--admin-text-dim);
+  font-size: 16px;
+}
+.erp-timeline strong { align-self: center; font-weight: 600; }
+.erp-timeline time {
+  align-self: center;
+  font-size: 12.5px;
+  color: var(--admin-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.erp-timeline p { grid-column: 2 / -1; }
 
 .erp-dialog {
   margin: auto;
   padding: 0;
+  max-width: 480px;
   color: var(--admin-text);
 }
+.erp-dialog .admin-modal-body { padding: 14px 24px 22px; gap: 16px; }
+.erp-dialog small { display: block; margin-top: 5px; }
+.erp-dialog::backdrop { background: rgba(10, 12, 16, 0.55); }
 
-.erp-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.6);
+@media (max-width: 720px) {
+  .erp-head > .erp-row,
+  .erp-head form.erp-row { width: 100%; }
+  .erp-head .admin-input { flex: 1; width: auto !important; min-width: 0; }
+
+  form.erp-row > .admin-input { flex: 1; width: auto !important; min-width: 0; }
+
+  .erp-stats > div { flex-basis: 45%; padding: 12px 14px; }
+
+  /* Each row becomes a card; the column names move beside the values. */
+  .erp-table-wrap:has(.erp-table-cards) {
+    border: 0;
+    background: none;
+    box-shadow: none !important;
+    overflow: visible;
+  }
+  .erp-table-cards,
+  .erp-table-cards tbody { display: block; }
+  .erp-table-cards thead { display: none; }
+  .erp-table-cards tr {
+    display: block;
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--admin-border);
+    border-radius: 14px;
+    background: var(--admin-surface);
+  }
+  .erp-table-cards tr:hover td { background: none; }
+  .erp-table-cards td {
+    display: grid;
+    grid-template-columns: 104px 1fr;
+    justify-items: start;
+    gap: 12px;
+    max-width: none;
+    padding: 5px 0;
+    border: 0;
+    background: none;
+  }
+  .erp-table-cards td::before {
+    content: attr(data-label);
+    font-size: 12.5px;
+    color: var(--admin-text-dim);
+  }
+  .erp-table-cards td:first-child,
+  .erp-table-cards td.erp-end { display: block; }
+  .erp-table-cards td:first-child::before,
+  .erp-table-cards td.erp-end::before,
+  .erp-table-cards td:empty { display: none; }
+  .erp-table-cards td.erp-end { padding-top: 10px; text-align: left; }
+  .erp-table-cards td.erp-end .erp-row { justify-content: flex-start; }
+  .erp-table-cards td.erp-num { text-align: left; }
+  .erp-stack .admin-btn-sm { min-height: 40px; }
+  .erp-icon-btn.admin-btn { width: 40px; height: 40px; }
+  .erp-stack .admin-input,
+  .erp-dialog .admin-input { height: 44px; font-size: 16px; }
+
+  .erp-timeline li { grid-template-columns: 30px 1fr; }
+  .erp-timeline time { grid-column: 2; }
+  .erp-timeline .erp-icon { grid-row: span 3; }
 }

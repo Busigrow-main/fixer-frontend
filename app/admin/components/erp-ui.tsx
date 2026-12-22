@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
+import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
 import { apiFetch } from "@/app/lib/api-client";
 import { words } from "@/app/lib/erp";
@@ -77,6 +79,12 @@ export function useActions(onDone: () => unknown) {
       apiFetch<T>(`/api/v1/${path}`, { method, token, body }),
     [token],
   );
+  // Good news leaves on its own; a problem stays until it is read.
+  useEffect(() => {
+    if (!message || message.bad) return;
+    const timer = setTimeout(() => setMessage(null), 5000);
+    return () => clearTimeout(timer);
+  }, [message]);
   const run = async (action: () => Promise<unknown>, done = "Saved.") => {
     setBusy(true);
     setMessage(null);
@@ -98,7 +106,12 @@ export function useActions(onDone: () => unknown) {
   };
   const ui = (
     <>
-      {message && !form && <Notice bad={message.bad}>{message.text}</Notice>}
+      {message && !form && (
+        <div className="erp-toast">
+          <Notice bad={message.bad}>{message.text}</Notice>
+          <IconAct icon="close" label="Dismiss" onClick={() => setMessage(null)} />
+        </div>
+      )}
       {form && (
         <FormDialog
           key={form.key}
@@ -119,14 +132,23 @@ export function useActions(onDone: () => unknown) {
   return { send, run, ask, busy, ui };
 }
 
+/** Material Symbols, the icon set of the admin console. Always decorative. */
+export function Icon({ name }: { name: string }) {
+  return (
+    <span className="material-symbols-outlined erp-icon" aria-hidden="true">
+      {name}
+    </span>
+  );
+}
+
 export function Notice({ bad, children }: { bad?: boolean; children: ReactNode }) {
   return (
     <div
       role={bad ? "alert" : "status"}
-      className="admin-card erp-notice"
-      style={{ color: bad ? "var(--admin-error)" : "var(--admin-success)" }}
+      className={`erp-notice ${bad ? "erp-notice-bad" : "erp-notice-good"}`}
     >
-      {children}
+      <Icon name={bad ? "error" : "check_circle"} />
+      <div>{children}</div>
     </div>
   );
 }
@@ -183,11 +205,7 @@ function FormDialog({
               onChange={(value) => setValues((now) => ({ ...now, [field.name]: value }))}
             />
           ))}
-          {error && (
-            <p role="alert" style={{ color: "var(--admin-error)", fontSize: 13 }}>
-              {error}
-            </p>
-          )}
+          {error && <Notice bad>{error}</Notice>}
         </div>
         <div className="admin-modal-footer">
           <button
@@ -347,37 +365,67 @@ export function PageHead({
   children?: ReactNode;
 }) {
   return (
-    <div className="erp-row erp-between">
+    <div className="erp-head">
       <div>
-        <h2 style={{ fontSize: 22, fontWeight: 800 }}>{title}</h2>
-        <p className="erp-dim">{note}</p>
+        <h2>{title}</h2>
+        <p>{note}</p>
       </div>
-      <div className="erp-row">{children}</div>
+      {children && <div className="erp-row">{children}</div>}
     </div>
   );
 }
 
-export function Tabs<T extends string>({
-  tabs,
+type Option<T extends string> = { value: T; label: string };
+
+/** The page's open tab, kept in the address so a link or a reload opens the same one. */
+export function useTab<T extends string>(tabs: Option<T>[]): T {
+  const asked = useSearchParams().get("tab");
+  return (tabs.find((tab) => tab.value === asked) ?? tabs[0]).value;
+}
+
+export function Tabs<T extends string>({ tabs, value }: { tabs: Option<T>[]; value: T }) {
+  const path = usePathname();
+  return (
+    <nav className="erp-tabs" aria-label="Sections">
+      {tabs.map((tab) => (
+        <Link
+          key={tab.value}
+          href={`${path}?tab=${tab.value}`}
+          scroll={false}
+          aria-current={tab.value === value ? "page" : undefined}
+        >
+          {tab.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Narrows the list below it. */
+export function Filter<T extends string>({
+  label,
+  options,
   value,
   onChange,
 }: {
-  tabs: { value: T; label: string }[];
+  label: string;
+  options: Option<T>[];
   value: T;
   onChange: (value: T) => void;
 }) {
+  const name = useId();
   return (
-    <div className="erp-row">
-      {tabs.map((tab) => (
-        <button
-          key={tab.value}
-          type="button"
-          aria-pressed={tab.value === value}
-          className={`admin-btn admin-btn-sm ${tab.value === value ? "admin-btn-primary" : "admin-btn-secondary"}`}
-          onClick={() => onChange(tab.value)}
-        >
-          {tab.label}
-        </button>
+    <div className="erp-filter" role="radiogroup" aria-label={label}>
+      {options.map((option) => (
+        <label key={option.value}>
+          <input
+            type="radio"
+            name={name}
+            checked={option.value === value}
+            onChange={() => onChange(option.value)}
+          />
+          {option.label}
+        </label>
       ))}
     </div>
   );
@@ -386,53 +434,70 @@ export function Tabs<T extends string>({
 export function Cards({
   items,
 }: {
-  items: { label: string; value: ReactNode; note?: ReactNode }[];
+  items: { label: string; value: ReactNode; note?: ReactNode; bad?: boolean }[];
 }) {
   return (
-    <div className="admin-stats-grid">
+    <dl className="erp-stats">
       {items.map((item) => (
-        <div className="admin-card admin-metric-card" key={item.label}>
-          <div className="admin-metric-label">{item.label}</div>
-          <div className="admin-metric-value" style={{ fontSize: 24 }}>
-            {item.value}
-          </div>
-          {item.note && <small className="erp-dim">{item.note}</small>}
+        <div key={item.label}>
+          <dt>{item.label}</dt>
+          <dd className={item.bad ? "erp-bad" : undefined}>{item.value}</dd>
+          {item.note && <dd className="erp-dim">{item.note}</dd>}
         </div>
       ))}
-    </div>
+    </dl>
   );
 }
 
-/** A table that says when it is loading, failed or empty. */
+type Head = string | { label: string; num: true };
+/** A column of amounts or counts, lined up on the right. */
+export const num = (label: string): Head => ({ label, num: true });
+
+/** A table that says when it is loading, failed or empty. On a phone each row becomes a card. */
 export function DataTable({
   title,
+  action,
   head,
   rows,
   empty,
   load,
 }: {
   title?: string;
-  head: string[];
+  action?: ReactNode;
+  head: Head[];
   rows?: { key: string; cells: ReactNode[] }[];
   empty: string;
   load?: { loading: boolean; error?: string };
 }) {
+  const columns = head.map((h) => (typeof h === "string" ? { label: h, num: false } : h));
+  const kind = (index: number) =>
+    columns[index]?.num ? "erp-num" : columns[index]?.label ? undefined : "erp-end";
   return (
-    <section className="erp-stack" style={{ gap: 8 }}>
-      {title && <h3 style={{ fontSize: 15, fontWeight: 800 }}>{title}</h3>}
+    <section className="erp-section">
+      {(title || action) && (
+        <div className="erp-section-head">
+          {title ? <h3>{title}</h3> : <span />}
+          {action}
+        </div>
+      )}
       {load?.error ? (
         <Notice bad>{load.error}</Notice>
       ) : load?.loading || !rows ? (
-        <div className="admin-card erp-empty">Loading…</div>
+        <Loading />
       ) : rows.length === 0 ? (
-        <div className="admin-card erp-empty">{empty}</div>
+        <div className="erp-empty">
+          <Icon name="inbox" />
+          {empty}
+        </div>
       ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table erp-table">
+        <div className="admin-table-wrap erp-table-wrap">
+          <table className={`admin-table erp-table ${head.length > 2 ? "erp-table-cards" : ""}`}>
             <thead>
               <tr>
-                {head.map((label, index) => (
-                  <th key={index}>{label}</th>
+                {columns.map((column, index) => (
+                  <th key={index} className={kind(index)}>
+                    {column.label || <span className="sr-only">Actions</span>}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -440,7 +505,9 @@ export function DataTable({
               {rows.map((row) => (
                 <tr key={row.key}>
                   {row.cells.map((cell, index) => (
-                    <td key={index}>{cell}</td>
+                    <td key={index} className={kind(index)} data-label={columns[index]?.label}>
+                      {cell}
+                    </td>
                   ))}
                 </tr>
               ))}
@@ -449,6 +516,17 @@ export function DataTable({
         </div>
       )}
     </section>
+  );
+}
+
+export function Loading() {
+  return (
+    <div className="erp-loading" role="status">
+      <span className="sr-only">Loading</span>
+      {[0, 1, 2, 3].map((row) => (
+        <div key={row} />
+      ))}
+    </div>
   );
 }
 
@@ -471,6 +549,28 @@ export function Act({
       disabled={disabled}
     >
       {children}
+    </button>
+  );
+}
+
+export function IconAct({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: string;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="admin-btn admin-btn-ghost erp-icon-btn"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      <Icon name={icon} />
     </button>
   );
 }

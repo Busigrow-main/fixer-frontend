@@ -6,6 +6,7 @@ import { useAuth } from "@/app/context/AuthContext";
 import {
   addDays,
   clock,
+  dayTime,
   fromRupees,
   hasRole,
   hours,
@@ -17,8 +18,14 @@ import {
   Act,
   Badge,
   DataTable,
+  Notice,
   PageHead,
+  Icon,
+  IconAct,
+  Loading,
   Tabs,
+  num,
+  useTab,
   useActions,
   useLoad,
   useTechnicians,
@@ -62,17 +69,22 @@ const span = (row: { start: string; end: string }) => `${clock(row.start)} to ${
 
 export default function PeoplePage() {
   return (
-    <Suspense fallback={<div className="admin-card erp-empty">Loading…</div>}>
+    <Suspense fallback={<Loading />}>
       <People />
     </Suspense>
   );
 }
 
+const TABS = [
+  { value: "day" as const, label: "Attendance" },
+  { value: "week" as const, label: "Shifts and leave" },
+];
+
 function People() {
   const { user } = useAuth();
   const asked = useSearchParams().get("date");
   const [day, setDay] = useState(asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : istDay());
-  const [tab, setTab] = useState<"day" | "week">("day");
+  const tab = useTab(TABS);
   const technicians = useTechnicians();
   const canEdit = hasRole(user, "SUPERVISOR");
   return (
@@ -81,7 +93,11 @@ function People() {
         title="Attendance and shifts"
         note="Who is working, the hours they did, and who is on leave."
       >
-        <Act onClick={() => setDay(addDays(day, tab === "day" ? -1 : -7))}>Earlier</Act>
+        <IconAct
+          icon="chevron_left"
+          label={tab === "day" ? "Day before" : "Week before"}
+          onClick={() => setDay(addDays(day, tab === "day" ? -1 : -7))}
+        />
         <input
           className="admin-input"
           style={{ width: "auto" }}
@@ -90,16 +106,14 @@ function People() {
           value={day}
           onChange={(event) => event.target.value && setDay(event.target.value)}
         />
-        <Act onClick={() => setDay(addDays(day, tab === "day" ? 1 : 7))}>Later</Act>
+        <IconAct
+          icon="chevron_right"
+          label={tab === "day" ? "Next day" : "Next week"}
+          onClick={() => setDay(addDays(day, tab === "day" ? 1 : 7))}
+        />
+        {day !== istDay() && <Act onClick={() => setDay(istDay())}>Today</Act>}
       </PageHead>
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        tabs={[
-          { value: "day", label: "Attendance" },
-          { value: "week", label: "Shifts and leave" },
-        ]}
-      />
+      <Tabs value={tab} tabs={TABS} />
       {tab === "day" ? (
         <Day day={day} technicians={technicians} canEdit={canEdit} />
       ) : (
@@ -143,7 +157,7 @@ function Day({
           "Plan",
           "Punches",
           "Hours",
-          ...(seesPay ? ["Earned from jobs"] : []),
+          ...(seesPay ? [num("Earned that day")] : []),
           ...(canEdit ? [""] : []),
         ]}
         rows={
@@ -164,9 +178,10 @@ function Day({
                     ? `Free ${free.windows.map(span).join(", ")}`
                     : "Not available"
                   : "No shift set",
-              events.length
-                ? events.map((e) => (
-                    <div key={e._id} className="erp-row" title={e.reason}>
+              events.length ? (
+                <div className="erp-row" key="punches">
+                  {events.map((e) => (
+                    <div key={e._id} className="erp-chip" title={e.reason}>
                       <span
                         style={
                           e.review === "REJECTED" ? { textDecoration: "line-through" } : undefined
@@ -174,11 +189,20 @@ function Day({
                       >
                         {clock(e.capturedAt)} {words(e.type)}
                       </span>
-                      {e.review === "PENDING" && <Badge code="PENDING">Late entry, check it</Badge>}
+                      {e.review === "PENDING" && (
+                        <span
+                          className="erp-warn"
+                          role="img"
+                          aria-label="entered late"
+                          title="Entered more than 10 minutes after it happened. Approving the hours accepts it."
+                        >
+                          <Icon name="history" />
+                        </span>
+                      )}
                       {canEdit && e.review !== "REJECTED" && sheet?.status !== "LOCKED" && (
-                        <button
-                          type="button"
-                          className="admin-btn admin-btn-ghost admin-btn-sm"
+                        <IconAct
+                          icon="close"
+                          label={`Reject ${clock(e.capturedAt)} ${words(e.type)}`}
                           onClick={() =>
                             ask({
                               title: "Reject this punch?",
@@ -190,19 +214,18 @@ function Day({
                                 send("PUT", `admin/people/clock-events/${e._id}/reject`, v),
                             })
                           }
-                        >
-                          Reject
-                        </button>
+                        />
                       )}
                     </div>
-                  ))
-                : "None",
+                  ))}
+                </div>
+              ) : (
+                "None"
+              ),
               sheet ? (
                 <div key="hours">
                   <strong>{hours(sheet.totalMinutes)}</strong> <Badge code={sheet.status} />
-                  {sheet.open && (
-                    <div style={{ color: "var(--admin-warning)" }}>Not clocked out</div>
-                  )}
+                  {sheet.open && <div className="erp-warn">Not clocked out yet</div>}
                   {sheet.corrections?.map((c, i) => (
                     <div className="erp-dim" key={i}>
                       {c.deltaMinutes > 0 ? "+" : ""}
@@ -237,7 +260,7 @@ function Day({
                               { value: "BREAK_END", label: "Break ended" },
                             ],
                           },
-                          { name: "time", label: `Time on ${day}`, type: "time" },
+                          { name: "time", label: `Time on ${dayTime(day)}`, type: "time" },
                           { name: "reason", label: "Reason", initial: "Entered by office" },
                         ],
                         confirm: "Add punch",
@@ -286,7 +309,7 @@ function Day({
                       Correct
                     </Act>
                   )}
-                  {sheet?.status === "DRAFT" && (
+                  {sheet?.status === "DRAFT" && !sheet.open && (
                     <Act
                       main
                       disabled={busy}
@@ -386,7 +409,7 @@ function Week({
     <>
       {ui}
       {toMove.length > 0 && (
-        <div className="admin-card erp-notice" role="alert">
+        <Notice bad>
           {toMove.length} booked job(s) now fall outside the shift. Move them on the schedule:{" "}
           {toMove.map((job) => (
             <a
@@ -397,7 +420,7 @@ function Week({
               #{job._id.slice(-6).toUpperCase()}
             </a>
           ))}
-        </div>
+        </Notice>
       )}
       <DataTable
         load={load}
@@ -429,11 +452,11 @@ function Week({
                   <button
                     key={day}
                     type="button"
-                    className="admin-btn admin-btn-ghost admin-btn-sm"
+                    className={`erp-shift ${shift ? (shift.kind === "LEAVE" ? "erp-shift-leave" : "erp-shift-work") : ""}`}
                     aria-label={`${t.name}, ${day}: ${text}. Change`}
                     onClick={() =>
                       ask({
-                        title: `${t.name}, from ${day}`,
+                        title: `${t.name}, from ${dayTime(day)}`,
                         note: "This replaces the plan for the day. Booked jobs are listed, never moved.",
                         fields: SHIFT_FIELDS,
                         confirm: "Save plan",

@@ -3,14 +3,18 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/app/context/AuthContext";
-import { fromPaise, hasRole, istDay, refName, shortId, when } from "@/app/lib/erp";
+import { dayTime, fromPaise, hasRole, istDay, refName, shortId, when } from "@/app/lib/erp";
 import {
   Act,
   Cards,
   DataTable,
   Notice,
   PageHead,
+  Icon,
+  Loading,
   Tabs,
+  num,
+  useTab,
   useActions,
   useLoad,
 } from "../components/erp-ui";
@@ -70,26 +74,22 @@ type CloseReport = {
   } | null;
 };
 
+const TABS = [
+  { value: "close" as const, label: "Daily close" },
+  { value: "profit" as const, label: "Profit" },
+];
+
 export default function ReportsPage() {
   const { user } = useAuth();
   const profit = hasRole(user, "FINANCE", "BRANCH_OWNER");
-  const [tab, setTab] = useState<"close" | "profit">("close");
+  const tab = useTab(profit ? TABS : TABS.slice(0, 1));
   return (
     <div className="erp-stack">
       <PageHead
         title="Daily close and profit"
         note="Check and sign each day, and see what repair jobs really earned."
       />
-      {profit && (
-        <Tabs
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { value: "close", label: "Daily close" },
-            { value: "profit", label: "Profit" },
-          ]}
-        />
-      )}
+      {profit && <Tabs value={tab} tabs={TABS} />}
       {tab === "close" ? <Close canSign={profit} /> : <Profit />}
     </div>
   );
@@ -98,7 +98,7 @@ export default function ReportsPage() {
 const CHECKS: { key: string; label: string; href: string }[] = [
   { key: "cashInHand", label: "Technicians still holding cash", href: "/admin/money" },
   { key: "cashHandovers", label: "Cash handovers not accepted, or short", href: "/admin/money" },
-  { key: "unmatchedBankLines", label: "Bank lines not matched", href: "/admin/money" },
+  { key: "unmatchedBankLines", label: "Bank lines not matched", href: "/admin/money?tab=bank" },
   { key: "payoutIssues", label: "Failed payouts", href: "/admin/settlements" },
   {
     key: "earningsNotInSettlement",
@@ -122,7 +122,7 @@ function Close({ canSign }: { canSign: boolean }) {
   return (
     <>
       {ui}
-      <div className="erp-row">
+      <div className="erp-row erp-between">
         <input
           className="admin-input"
           style={{ width: "auto" }}
@@ -137,7 +137,7 @@ function Close({ canSign }: { canSign: boolean }) {
             main
             onClick={() =>
               ask({
-                title: `Sign off ${data.date}?`,
+                title: `Sign off ${dayTime(data.date)}?`,
                 note: open
                   ? `${open} item(s) are still open. Write why the day can close anyway. A day is signed once.`
                   : "Everything is closed. A day is signed once.",
@@ -159,45 +159,41 @@ function Close({ canSign }: { canSign: boolean }) {
           {data.signed.openItems} open item(s). {data.signed.note}
         </Notice>
       )}
-      <DataTable
-        load={load}
-        empty=""
-        head={["Check", "Open", ""]}
-        rows={
-          data &&
-          CHECKS.map((check) => ({
-            key: check.key,
-            cells: [
-              <div key="l">
-                {check.label}
-                {check.key === "cashInHand" &&
-                  data.cashInHand.map((row) => (
-                    <div className="erp-dim" key={row.technicianName}>
-                      {row.technicianName}: {fromPaise(row.total)}
-                    </div>
-                  ))}
-              </div>,
-              <strong
-                key="n"
-                style={{
-                  color: data.counts[check.key] ? "var(--admin-error)" : "var(--admin-success)",
-                }}
-              >
-                {data.counts[check.key] ?? 0}
-              </strong>,
-              data.counts[check.key] ? (
-                <Link
-                  key="go"
-                  href={check.href}
-                  className="admin-btn admin-btn-secondary admin-btn-sm"
-                >
-                  Open
-                </Link>
-              ) : null,
-            ],
-          }))
-        }
-      />
+      {load.error && <Notice bad>{load.error}</Notice>}
+      {load.loading && <Loading />}
+      {data && (
+        <ul className="erp-checks">
+          {CHECKS.map((check) => {
+            const count = data.counts[check.key] ?? 0;
+            return (
+              <li key={check.key}>
+                <span className={count ? "erp-warn" : "erp-good"}>
+                  <Icon name={count ? "error" : "check_circle"} />
+                </span>
+                <div>
+                  {check.label}
+                  {check.key === "cashInHand" &&
+                    data.cashInHand.map((row) => (
+                      <div className="erp-dim" key={row.technicianName}>
+                        {row.technicianName}: {fromPaise(row.total)}
+                      </div>
+                    ))}
+                </div>
+                {count ? (
+                  <>
+                    <strong>{count} open</strong>
+                    <Link href={check.href} className="admin-btn admin-btn-secondary admin-btn-sm">
+                      Open
+                    </Link>
+                  </>
+                ) : (
+                  <span className="erp-dim">Clear</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </>
   );
 }
@@ -269,37 +265,46 @@ function Profit() {
             {
               label: "Technician pay per hour",
               value: fromPaise(o.technicianPerHourMedianPaise),
-              note: `The middle technician. A quarter earn less than ${fromPaise(o.technicianPerHourP25Paise)}. ${o.jobsWithoutTimes} job(s) have no times.`,
+              note: [
+                o.technicianPerHourP25Paise != null &&
+                  `Half earn more. A quarter earn under ${fromPaise(o.technicianPerHourP25Paise)}.`,
+                o.jobsWithoutTimes > 0 && `${o.jobsWithoutTimes} job(s) have no times.`,
+              ]
+                .filter(Boolean)
+                .join(" "),
             },
           ]}
         />
       )}
-      <DataTable
-        title="How the profit adds up"
-        load={load}
-        empty=""
-        head={["", "Amount"]}
-        rows={
-          t &&
-          steps
-            .filter(([, value]) => value != null)
-            .map(([label, value]) => {
-              const total = label === "Profit" || label === "Left from jobs";
-              return {
-                key: label,
-                cells: total
-                  ? [<strong key="l">{label}</strong>, <strong key="v">{fromPaise(value)}</strong>]
-                  : [label, fromPaise(value || 0)],
-              };
-            })
-        }
-      />
-      {data && (
-        <>
+      <div className="erp-cols">
+        <DataTable
+          title="How the profit adds up"
+          load={load}
+          empty=""
+          head={["Line", num("Amount")]}
+          rows={
+            t &&
+            steps
+              .filter(([, value]) => value != null)
+              .map(([label, value]) => {
+                const total = label === "Profit" || label === "Left from jobs";
+                return {
+                  key: label,
+                  cells: total
+                    ? [
+                        <strong key="l">{label}</strong>,
+                        <strong key="v">{fromPaise(value)}</strong>,
+                      ]
+                    : [label, fromPaise(value || 0)],
+                };
+              })
+          }
+        />
+        {data && (
           <DataTable
             title="Technicians"
             empty="No jobs with recorded times."
-            head={["Technician", "Jobs", "Hours on jobs", "Pay per hour"]}
+            head={["Technician", num("Jobs"), num("Hours on jobs"), num("Pay per hour")]}
             rows={data.technicians.map((row) => ({
               key: row.technicianId,
               cells: [
@@ -310,37 +315,47 @@ function Profit() {
               ],
             }))}
           />
-          <DataTable
-            title="Jobs, lowest first (up to 200)"
-            empty="No paid jobs in this period."
-            head={["Job", "Billed", "Refund", "Parts", "Technician", "Other costs", "Left"]}
-            rows={data.jobs.map((job) => ({
-              key: job.bookingId,
-              cells: [
-                <div key="j">
-                  <Link href={`/admin/bookings/${job.bookingId}`}>{shortId(job.bookingId)}</Link>
-                  <div className="erp-dim">{when(job.paidAt)}</div>
-                </div>,
-                fromPaise(job.revenuePaise),
-                fromPaise(job.refundPaise),
-                <div key="p">
-                  {fromPaise(job.partsPaise)}
-                  {job.partsWithoutCost > 0 && (
-                    <div className="erp-dim">{job.partsWithoutCost} with no cost</div>
-                  )}
-                </div>,
-                fromPaise(job.technicianPaise),
-                fromPaise(job.expensePaise),
-                <strong
-                  key="c"
-                  style={job.contributionPaise < 0 ? { color: "var(--admin-error)" } : undefined}
-                >
-                  {fromPaise(job.contributionPaise)}
-                </strong>,
-              ],
-            }))}
-          />
-        </>
+        )}
+      </div>
+      {data && (
+        <DataTable
+          title="Jobs, lowest first (up to 200)"
+          empty="No paid jobs in this period."
+          head={[
+            "Job",
+            num("Billed"),
+            num("Refund"),
+            num("Parts"),
+            num("Technician"),
+            num("Other costs"),
+            num("Left"),
+          ]}
+          rows={data.jobs.map((job) => ({
+            key: job.bookingId,
+            cells: [
+              <div key="j">
+                <Link href={`/admin/bookings/${job.bookingId}`}>{shortId(job.bookingId)}</Link>
+                <div className="erp-dim">{when(job.paidAt)}</div>
+              </div>,
+              fromPaise(job.revenuePaise),
+              fromPaise(job.refundPaise),
+              <div key="p">
+                {fromPaise(job.partsPaise)}
+                {job.partsWithoutCost > 0 && (
+                  <div className="erp-dim">{job.partsWithoutCost} with no cost</div>
+                )}
+              </div>,
+              fromPaise(job.technicianPaise),
+              fromPaise(job.expensePaise),
+              <strong
+                key="c"
+                style={job.contributionPaise < 0 ? { color: "var(--admin-error)" } : undefined}
+              >
+                {fromPaise(job.contributionPaise)}
+              </strong>,
+            ],
+          }))}
+        />
       )}
     </>
   );

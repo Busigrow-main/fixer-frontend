@@ -51,7 +51,7 @@ export default function AccountPage() {
         note="Use at least 10 characters that you do not use anywhere else."
       />
       {message && <Notice bad={message.bad}>{message.text}</Notice>}
-      <form className="admin-card erp-stack" style={{ padding: 20 }} onSubmit={submit}>
+      <form className="erp-panel" onSubmit={submit}>
         <label>
           <span className="admin-label">Current password</span>
           <input
