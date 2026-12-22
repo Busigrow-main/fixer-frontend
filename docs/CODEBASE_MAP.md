@@ -152,14 +152,14 @@ graph TD
 
 ## 4. Admin console — feature → files
 
-Shell: `admin/layout.tsx` (sidebar nav, admin auth guard via `AuthContext`). Login: `admin/login/page.tsx`.
+Shell: `admin/layout.tsx` (sidebar nav, admin auth guard via `AuthContext`). Login: `admin/login/page.tsx`. Office staff (`role: STAFF`) see only the pages `canOpen` in `lib/erp.ts` allows.
 
 | Nav item / route | Page | Components & libs | API endpoints | Backend |
 |---|---|---|---|---|
 | Dashboard `/admin` | `admin/page.tsx`, `admin/dashboard.css` | — | `/admin/dashboard`, `/admin/ops/overdue`, `/admin/schedule?date=`, `/admin/feedback-follow-ups?status=OPEN`, `/admin/bookings` | admin, bookings, ops, schedule, feedback |
 | Users `/admin/users` | `admin/users/page.tsx` | — | `/admin/users`, `/admin/users/:id/role` | admin, users |
 | Bookings `/admin/bookings` | `admin/bookings/page.tsx` | `ManageVisitsModal.tsx`, `components/StaffSlotModal.tsx`, `utils/jobsheet.ts`, `lib/admin-manage-visits.ts`, `lib/admin-schedule.ts` | `/admin/bookings[/:id\|/export]`, `:id/{assign,notes,status}`, `/admin/technicians` | admin → bookings |
-| Booking detail `/admin/bookings/[id]` | `admin/bookings/[id]/page.tsx` (1.8k lines) | `ManageVisitsModal`, `AddPartModal`, `StaffSlotModal`, `utils/jobsheet.ts`, `lib/{gst,job-sheet-defaults,customer-booking,admin-schedule,admin-manage-visits}.ts` | `/admin/bookings/:id` + `{status,assign,unassign,job-details,product-details,service-properties,invoice-manual,finalize-invoice,receipts,quality-review,corrective,warranties}` (payment is set to paid only by `POST receipts`, the "Record cash payment" button), `/admin/warranties`, `/admin/technicians` | bookings, warranties, quality review |
+| Booking detail `/admin/bookings/[id]` | `admin/bookings/[id]/page.tsx` (1.8k lines) | `components/BookingMoney.tsx` (payment, refund, arrival, job costs), `ManageVisitsModal`, `AddPartModal`, `StaffSlotModal`, `utils/jobsheet.ts`, `lib/{gst,job-sheet-defaults,customer-booking,admin-schedule,admin-manage-visits}.ts` | `/admin/bookings/:id` + `{status,assign,unassign,job-details,product-details,service-properties,invoice-manual,finalize-invoice,receipts,quality-review,corrective,warranties}` (paid only by `POST receipts`, in `BookingMoney`; controls are shown by role with `hasRole`), `/admin/warranties`, `/admin/technicians` | bookings, warranties, quality review |
 | Visits & parts (modals) | `admin/bookings/ManageVisitsModal.tsx`, `AddPartModal.tsx` | `lib/admin-manage-visits.ts` | `/admin/visits[/booking/:id\|/:id/status\|/:id/parts]`, `/admin/technicians/available`, `/spare-parts` | visits, spare-parts |
 | Schedule `/admin/schedule` | `admin/schedule/page.tsx` | `components/StaffSlotModal.tsx`, `lib/admin-schedule.ts` | `/admin/schedule?date=`, `/admin/technicians`, `/admin/bookings/:id/status`, `/admin/ops/bookings/:id/pending-work`, `/admin/schedule/check`, `/admin/bookings/:id/{slot,assign}` | admin → engine schedule, bookings, ops |
 | Offers `/admin/offers` | `admin/offers/page.tsx` | `config.ts` | `/admin/offers[/:id\|/:id/active]` | offers |
@@ -168,7 +168,14 @@ Shell: `admin/layout.tsx` (sidebar nav, admin auth guard via `AuthContext`). Log
 | Leads `/admin/leads` | `admin/leads/page.tsx` | — | `/leads` | leads |
 | Feedback & recovery `/admin/feedback` | `admin/feedback/page.tsx` | — | `/admin/feedback`, `/admin/feedback-follow-ups[/:id]`, `/admin/users` (owners) | feedback |
 | Pending & overdue `/admin/ops` | `admin/ops/page.tsx` | — | `/admin/ops/overdue`, `/admin/ops/settings`, `/admin/ops/bookings/:id/pending-work` | ops |
-| ERP cases `/admin/erp` | `admin/erp/page.tsx` | — | `/erp/worklist`, `/erp/case-timeline?bookingId=`, `/erp/readiness[?bookingId=]`, `/erp/change-preview?bookingId&newStart&newEnd`, `/erp/close?date=`, `/case-promises?bookingId=`, `/admin/people/pay-run-shadow?date=` | erp, case-promise, people |
+| To-do and cases `/admin/erp[?bookingId=]` | `admin/erp/page.tsx` | `components/erp-ui.tsx`, `lib/erp.ts` | `/erp/{todo,search,case-timeline,readiness}`, `/case-promises[/:id[/contacts]]` | erp, case-promise |
+| Cash and bank `/admin/money` | `admin/money/page.tsx` | `components/erp-ui.tsx`, `lib/erp.ts` | `/admin/cash-handovers`, `/admin/bank-lines` | money |
+| Attendance `/admin/people[?date=]` | `admin/people/page.tsx` | `components/erp-ui.tsx`, `lib/erp.ts` | `/admin/people/*` | people |
+| Pay `/admin/pay` | `admin/pay/page.tsx` | `components/erp-ui.tsx`, `lib/erp.ts` | `/admin/pay/*` | pay |
+| Stock and purchasing `/admin/stock` | `admin/stock/page.tsx` | `components/erp-ui.tsx`, `lib/erp.ts` | `/admin/stock/*` | stock |
+| Daily close and profit `/admin/reports` | `admin/reports/page.tsx` | `components/erp-ui.tsx`, `lib/erp.ts` | `/erp/{close,close/sign,report}` | erp |
+| Staff access `/admin/staff` | `admin/staff/page.tsx` | `components/erp-ui.tsx`, `lib/erp.ts` | `/admin/staff[/branches]` | staff |
+| Change password `/admin/account` | `admin/account/page.tsx` | `components/erp-ui.tsx`, `lib/erp.ts` | `/auth/change-password` | auth |
 | Staff slot change-preview | `admin/components/StaffSlotModal.tsx` (reschedule) | `lib/admin-schedule.ts` | `GET /erp/change-preview?bookingId&newStart&newEnd` | erp |
 | Technicians `/admin/technicians` | `admin/technicians/page.tsx`, `admin/technicians/[id]/page.tsx` | — | `/admin/technicians[/:id\|/:id/details\|/:id/verification[/request]\|/:id/{activate,deactivate,approve,reject}]`, `/admin/technicians/verifications/:doc/{approve,reject}` | technicians |
 | Part requests `/admin/part-requests` | `admin/part-requests/page.tsx` | `lib/admin-part-requests-api.ts` | `/admin/part-requests` + `/quarantine` + `/:id/{approve,deny,cancel,issue,handover,consume,returns}` | visits (admin part requests) |
