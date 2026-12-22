@@ -10,6 +10,7 @@ interface User {
   fullName?: string;
   email?: string;
   role: string;
+  staffRoles?: string[];
 }
 
 interface AuthContextType {
@@ -17,6 +18,8 @@ interface AuthContextType {
   token: string | null;
   loading: boolean;
   login: (phone: string, password: string) => Promise<void>;
+  /** Switch to a new token, for example after a password change. */
+  replaceToken: (token: string) => Promise<unknown>;
   /** Phone-only sign-in; returns JWT for immediate API calls. */
   continueWithPhone: (phone: string, fullName?: string) => Promise<string>;
   /** Google Identity Services ID token → Fixxer JWT. Phone is saved later from the booking form. */
@@ -166,6 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         token,
         loading,
         login,
+        replaceToken: persistSession,
         continueWithPhone,
         continueWithGoogle,
         register,

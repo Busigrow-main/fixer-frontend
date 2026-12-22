@@ -51,7 +51,7 @@ describe("admin settlement API", () => {
       expect.stringMatching(/\/v1\/admin\/settlements\/s1\/payment$/),
       expect.stringMatching(/\/v1\/admin\/settlements\/s1\/reconcile$/),
       expect.stringMatching(/\/v1\/admin\/settlements\/s1\/cancel$/),
-      expect.stringMatching(/\/api\/v1\/admin\/technicians$/),
+      expect.stringMatching(/\/api\/v1\/admin\/staff\/technicians$/),
     ]);
     for (const [, init] of calls) {
       expect(new Headers(init.headers).get("Authorization")).toBe("Bearer admin-jwt");

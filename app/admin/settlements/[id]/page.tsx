@@ -5,6 +5,8 @@ import type { FormEvent, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
+import { fromPaise, when } from "@/app/lib/erp";
+import { Badge, DataTable } from "@/app/admin/components/erp-ui";
 import ConfirmActionDialog from "@/app/components/ConfirmActionDialog";
 import {
   Dialog,
@@ -331,6 +333,30 @@ export default function AdminSettlementDetailPage() {
         </div>
       </section>
 
+      <DataTable
+        title="Payment attempts"
+        empty="Nobody has tried to pay this yet."
+        head={["When", "Amount", "Result", "Reference or reason", "Bank statement"]}
+        rows={(settlement.payoutAttempts ?? []).map((attempt) => ({
+          key: attempt._id,
+          cells: [
+            when(attempt.createdAt),
+            fromPaise(attempt.amount),
+            <Badge key="status" code={attempt.status} />,
+            attempt.providerRef || attempt.failureReason || "—",
+            attempt.bankLineId ? (
+              "Matched"
+            ) : attempt.status === "SUCCESS" ? (
+              <Link key="bank" href="/admin/money">
+                Match it to the bank statement
+              </Link>
+            ) : (
+              "—"
+            ),
+          ],
+        }))}
+      />
+
       <section>
         <div style={{ marginBottom: 10 }}>
           <h3 style={{ fontSize: 17, fontWeight: 750 }}>Earning items ({settlement.items?.length || 0})</h3>
@@ -518,7 +544,7 @@ function DraftDialog(props: DraftDialogProps) {
                 <span className="admin-label">Reconciliation status</span>
                 <select className="admin-input" value={props.reconciliationStatus} onChange={(event) => props.setReconciliationStatus(event.target.value as ReconcileSettlementRequest["status"])}>
                   <option value="PENDING">Pending</option>
-                  <option value="MATCHED">Matched</option>
+                  <option value="MATCHED">Matched (needs a bank statement match)</option>
                   <option value="DISPUTED">Disputed</option>
                 </select>
               </label>

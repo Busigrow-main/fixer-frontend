@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
 import "./admin.css";
 import FixxerLogo from "@/app/components/FixxerLogo";
+import { canOpen } from "@/app/lib/erp";
 
 type NavItem = {
   href: string;
@@ -54,10 +55,22 @@ const NAV_SECTIONS: NavSection[] = [
         icon: "pending_actions",
         label: "Pending & Overdue",
       },
-      { href: "/admin/erp", icon: "account_tree", label: "ERP Cases" },
       { href: "/admin/technicians", icon: "engineering", label: "Technicians" },
       { href: "/admin/settlements", icon: "payments", label: "Settlements" },
       { href: "/admin/performance", icon: "query_stats", label: "Performance" },
+    ],
+  },
+  {
+    title: "Office",
+    items: [
+      { href: "/admin/erp", icon: "checklist", label: "To-do and Cases" },
+      { href: "/admin/people", icon: "badge", label: "Attendance and Shifts" },
+      { href: "/admin/pay", icon: "request_quote", label: "Pay" },
+      { href: "/admin/money", icon: "account_balance", label: "Cash and Bank" },
+      { href: "/admin/stock", icon: "warehouse", label: "Stock and Purchasing" },
+      { href: "/admin/reports", icon: "monitoring", label: "Daily Close and Profit" },
+      { href: "/admin/staff", icon: "admin_panel_settings", label: "Staff Access" },
+      { href: "/admin/account", icon: "password", label: "Change Password" },
     ],
   },
   {
@@ -114,10 +127,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (!loading && !token) {
       router.push("/admin/login");
-    } else if (!loading && user && user.role !== "ADMIN") {
-      router.push("/");
+    } else if (!loading && user && pathname !== "/admin/login" && !canOpen(user, pathname)) {
+      router.push(user.role === "STAFF" ? "/admin/erp" : "/");
     }
-  }, [loading, token, user, router]);
+  }, [loading, token, user, router, pathname]);
 
   /*
    * Load saved admin theme.
@@ -205,7 +218,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  if (!user || user.role !== "ADMIN") {
+  if (!user || !canOpen(user, pathname)) {
     return null;
   }
 
@@ -249,22 +262,27 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
 
         <nav className="admin-nav">
-          {NAV_SECTIONS.map((section) => (
-            <div key={section.title}>
-              <div className="admin-nav-section">{section.title}</div>
-              {section.items.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`admin-nav-item ${isActive(item.href, item.exact) ? "active" : ""}`}
-                  onClick={() => setSidebarOpen(false)}
-                >
-                  <span className="material-symbols-outlined">{item.icon}</span>
-                  <span>{item.label}</span>
-                </Link>
-              ))}
-            </div>
-          ))}
+          {NAV_SECTIONS.map((section) => ({
+            ...section,
+            items: section.items.filter((item) => canOpen(user, item.href)),
+          }))
+            .filter((section) => section.items.length > 0)
+            .map((section) => (
+              <div key={section.title}>
+                <div className="admin-nav-section">{section.title}</div>
+                {section.items.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`admin-nav-item ${isActive(item.href, item.exact) ? "active" : ""}`}
+                    onClick={() => setSidebarOpen(false)}
+                  >
+                    <span className="material-symbols-outlined">{item.icon}</span>
+                    <span>{item.label}</span>
+                  </Link>
+                ))}
+              </div>
+            ))}
         </nav>
 
         <div className="admin-sidebar-footer">

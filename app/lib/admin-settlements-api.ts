@@ -54,7 +54,7 @@ export function addSettlementAdjustment(
 }
 
 export function listAdminTechnicians(token: string): Promise<AdminTechnicianOption[]> {
-  return apiFetch("/api/v1/admin/technicians", { token });
+  return apiFetch("/api/v1/admin/staff/technicians", { token });
 }
 
 export function approveSettlement(token: string, id: string): Promise<TechnicianSettlement> {

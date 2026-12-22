@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
+import { technicianListPath } from "@/app/lib/erp";
 import { API_URL } from "@/app/config";
 import { openJobSheet } from "@/app/admin/utils/jobsheet";
 import {
@@ -46,7 +47,7 @@ const STATUS_ACTIONS = [
 ];
 
 export default function AdminBookingsPage() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const searchParams = useSearchParams();
   const statusFromUrl = searchParams.get("status");
 
@@ -178,7 +179,7 @@ export default function AdminBookingsPage() {
     if (!token) return;
 
     try {
-      const response = await fetch(`${API_URL}/admin/technicians`, {
+      const response = await fetch(`${API_URL}${technicianListPath(user)}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },

@@ -4,8 +4,10 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
+import { technicianListPath } from "@/app/lib/erp";
 import ManageVisitsModal from "../ManageVisitsModal";
 import AddPartModal from "../AddPartModal";
+import BookingMoney from "@/app/admin/components/BookingMoney";
 import StaffSlotModal from "@/app/admin/components/StaffSlotModal";
 import { formatIstRange, isFixxerStaff, isRunningJob } from "@/app/lib/admin-schedule";
 import { openJobSheet, openRetailInvoice } from "@/app/admin/utils/jobsheet";
@@ -24,7 +26,7 @@ const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api/v1";
 export default function BookingDetailPage() {
   const { id } = useParams();
   const router = useRouter();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
 
   const [booking, setBooking] = useState<any>(null);
   const [technicians, setTechnicians] = useState<any[]>([]);
@@ -278,7 +280,7 @@ export default function BookingDetailPage() {
 
   const fetchTechnicians = async () => {
     try {
-      const res = await fetch(`${API}/admin/technicians`, {
+      const res = await fetch(`${API}${technicianListPath(user)}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -570,34 +572,6 @@ export default function BookingDetailPage() {
       alert("Product details saved.");
     } catch (err) {
       console.error(err);
-    } finally {
-      setUpdating(false);
-    }
-  };
-
-  // Same path as the technician app: receipt, paid status and earnings in one transaction.
-  const handleRecordCash = async () => {
-    const amount = Number(booking?.invoiceData?.totalAmount || 0);
-    if (
-      !window.confirm(`Record ${formatInr(amount)} received in cash? This cannot be undone here.`)
-    )
-      return;
-    setUpdating(true);
-    try {
-      const res = await fetch(`${API}/admin/bookings/${id}/receipts`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ method: "CASH", amount }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        alert(data.message || "Could not record the cash payment.");
-        return;
-      }
-      fetchBookingInfo();
-    } catch (err) {
-      console.error(err);
-      alert("Could not record the cash payment.");
     } finally {
       setUpdating(false);
     }
@@ -1666,6 +1640,8 @@ export default function BookingDetailPage() {
               </table>
             )}
           </div>
+
+          <BookingMoney booking={booking} onChange={fetchBookingInfo} />
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
@@ -1921,15 +1897,13 @@ export default function BookingDetailPage() {
               {serviceProperties.paymentStatus === "UNPAID" &&
                 Number(booking.invoiceData?.totalAmount || 0) > 0 &&
                 (booking.technicianId?._id || booking.technicianId) && (
-                  <button
-                    type="button"
+                  <a
+                    href="#payment"
                     className="admin-btn admin-btn-primary"
                     style={{ marginTop: 8, width: "100%" }}
-                    disabled={updating}
-                    onClick={() => void handleRecordCash()}
                   >
-                    Record cash payment ({formatInr(Number(booking.invoiceData.totalAmount))})
-                  </button>
+                    Record payment ({formatInr(Number(booking.invoiceData.totalAmount))})
+                  </a>
                 )}
             </div>
 

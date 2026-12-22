@@ -63,6 +63,16 @@ export interface TechnicianSettlement {
   reconciliationNotes?: string;
   auditTrail: SettlementAuditEntry[];
   items?: SettlementItem[];
+  /** Every try at paying this settlement. Amounts are in paise. */
+  payoutAttempts?: {
+    _id: string;
+    amount: number;
+    status: "SUCCESS" | "FAILED";
+    providerRef?: string;
+    failureReason?: string;
+    bankLineId?: string;
+    createdAt: string;
+  }[];
   createdAt?: string;
   updatedAt?: string;
 }

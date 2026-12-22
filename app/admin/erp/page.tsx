@@ -1,600 +1,501 @@
 "use client";
 
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { Suspense, useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
-import { API_URL } from "@/app/config";
+import {
+  STAFF_ROLES,
+  hasRole,
+  istDay,
+  istMoment,
+  refName,
+  shortId,
+  when,
+  words,
+} from "@/app/lib/erp";
+import type { StaffRole } from "@/app/lib/erp";
+import {
+  Act,
+  Badge,
+  Cards,
+  DataTable,
+  Notice,
+  PageHead,
+  Tabs,
+  useActions,
+  useLoad,
+} from "../components/erp-ui";
+import type { FormField } from "../components/erp-ui";
 
-type NamedRef = { _id?: string; name?: string; fullName?: string; phone?: string };
-
-type WorklistRow = {
-  _id: string;
-  status?: string;
-  contactPhone?: string;
-  scheduledStart?: string;
-  scheduledEnd?: string;
-  createdAt?: string;
-  opsPendingReason?: string;
-  technicianId?: NamedRef | string | null;
-  serviceId?: NamedRef | string | null;
+type Todo = {
+  data: {
+    id: string;
+    kind: string;
+    title: string;
+    detail: string | null;
+    ownerRole: StaffRole;
+    bookingId: string | null;
+    technicianName: string | null;
+    since: string | null;
+    dueAt: string | null;
+    overdue: boolean;
+    href: string;
+  }[];
+  total: number;
+  overdue: number;
 };
-
-type ChangeEntry = {
-  at?: string;
-  field?: string;
-  previous?: unknown;
-  next?: unknown;
-  reason?: string;
-  actorRole?: string;
+type Named = { name?: string; fullName?: string; phone?: string } | string | null;
+type Found = {
+  data: {
+    _id: string;
+    status: string;
+    contactPhone?: string;
+    createdAt: string;
+    userId?: { fullName?: string; phone?: string } | null;
+    serviceId?: Named;
+    technicianId?: Named;
+    productDetails?: { serialNumber?: string };
+    jobDetails?: { invoiceNumber?: string };
+  }[];
+  more: boolean;
 };
-
 type CasePromise = {
   _id: string;
-  type?: string;
-  status?: string;
+  type: string;
+  status: string;
   description?: string;
   resolution?: string;
-  createdAt?: string;
-  ownerId?: NamedRef | string | null;
+  ownerRole?: StaffRole;
+  dueAt?: string;
+  contacts?: { at: string; channel: string; outcome: string; note?: string }[];
 };
-
-type Readiness = {
-  activeJobs?: number;
-  pendingPromises?: number;
-  timestamp?: string;
-};
-
-type DailyClose = {
-  date?: string;
-  counts?: {
-    stockNotReturned?: number;
-    pendingPromises?: number;
-    earningsNotInSettlement?: number;
+type Timeline = {
+  booking: {
+    status: string;
+    contactPhone?: string;
+    scheduledStart?: string;
+    serviceId?: Named;
+    technicianId?: Named;
   };
+  promises: CasePromise[];
+  events: { at: string; kind: string; title: string; detail: string | null }[];
 };
-
-type ShadowPayRun = {
-  date?: string;
-  totals?: {
-    technicians?: number;
-    minutesWorked?: number;
-    total?: number;
-    earningCount?: number;
-  };
-  note?: string;
-};
-
-type CaseReadiness = {
+type Ready = {
   ready?: boolean;
   blockers?: string[];
   shortlist?: { technicianId: string; name?: string; why?: string[] }[];
 };
 
-function labelOf(ref?: NamedRef | string | null) {
-  if (!ref) return "—";
-  if (typeof ref === "string") return ref.slice(-6).toUpperCase();
-  return ref.name || ref.fullName || ref.phone || "—";
-}
+const roleLabel = (role?: string) => STAFF_ROLES.find((r) => r.value === role)?.label ?? "Support";
+const OWNERS = STAFF_ROLES.filter((r) => r.value !== "BRANCH_OWNER");
+const PROMISE_TYPES = [
+  "CALLBACK",
+  "CUSTOMER_UPDATE",
+  "PART_REQUEST",
+  "SLOT_CHANGE",
+  "REFUND",
+  "STOCK_CORRECTION",
+  "TIMESHEET",
+];
 
-function overdueLabel(row: WorklistRow, now = Date.now()) {
-  const end = row.scheduledEnd ? new Date(row.scheduledEnd).getTime() : NaN;
-  const start = row.scheduledStart ? new Date(row.scheduledStart).getTime() : NaN;
-  const anchor = Number.isFinite(end) ? end : start;
-  if (!Number.isFinite(anchor)) return "—";
-  const ms = now - anchor;
-  if (ms < 0) {
-    const mins = Math.ceil(-ms / 60000);
-    if (mins < 60) return `in ${mins}m`;
-    return `in ${Math.ceil(mins / 60)}h`;
-  }
-  const mins = Math.floor(ms / 60000);
-  if (mins < 60) return `${mins}m overdue`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 48) return `${hours}h overdue`;
-  return `${Math.floor(hours / 24)}d overdue`;
-}
-
-function caseReason(row: WorklistRow) {
-  if (row.opsPendingReason) return row.opsPendingReason;
-  return row.status || "OPEN";
-}
-
-export default function AdminErpPage() {
+export default function ErpPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="admin-card" style={{ padding: 32, textAlign: "center" }}>
-          Loading ERP...
-        </div>
-      }
-    >
-      <AdminErpContent />
+    <Suspense fallback={<div className="admin-card erp-empty">Loading…</div>}>
+      <Desk />
     </Suspense>
   );
 }
 
-function AdminErpContent() {
-  const { token } = useAuth();
-  const searchParams = useSearchParams();
-  const bookingFromUrl = searchParams.get("bookingId") || "";
-
-  const [rows, setRows] = useState<WorklistRow[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [readiness, setReadiness] = useState<Readiness | null>(null);
-  const [dailyClose, setDailyClose] = useState<DailyClose | null>(null);
-  const [payRun, setPayRun] = useState<ShadowPayRun | null>(null);
-  const [selectedId, setSelectedId] = useState(bookingFromUrl);
-  const [booking, setBooking] = useState<(WorklistRow & { changeHistory?: ChangeEntry[] }) | null>(
-    null,
-  );
-  const [promises, setPromises] = useState<CasePromise[]>([]);
-  const [caseReadiness, setCaseReadiness] = useState<CaseReadiness | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [caseLoading, setCaseLoading] = useState(false);
-  const [message, setMessage] = useState("");
-
-  const loadWorklist = useCallback(async () => {
-    if (!token) return;
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({ page: String(page), limit: "50" });
-      const [listRes, readyRes, closeRes, payRes] = await Promise.all([
-        fetch(`${API_URL}/erp/worklist?${params}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        fetch(`${API_URL}/erp/readiness`, {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        fetch(`${API_URL}/erp/close`, {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        fetch(`${API_URL}/admin/people/pay-run-shadow`, {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-      ]);
-      if (!listRes.ok) throw new Error("Could not load ERP worklist.");
-      const list = await listRes.json();
-      setRows(Array.isArray(list.data) ? list.data : []);
-      setTotal(Number(list.pagination?.total) || 0);
-      if (readyRes.ok) {
-        setReadiness(await readyRes.json());
-      }
-      if (closeRes.ok) {
-        setDailyClose(await closeRes.json());
-      }
-      if (payRes.ok) {
-        setPayRun(await payRes.json());
-      }
-      setMessage("");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not load ERP worklist.");
-    } finally {
-      setLoading(false);
-    }
-  }, [token, page]);
-
-  const loadCase = useCallback(
-    async (bookingId: string) => {
-      if (!token || !bookingId) return;
-      setCaseLoading(true);
-      setSelectedId(bookingId);
-      try {
-        const params = new URLSearchParams({ bookingId });
-        const [timelineRes, promisesRes, readyRes] = await Promise.all([
-          fetch(`${API_URL}/erp/case-timeline?${params}`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
-          fetch(`${API_URL}/case-promises?${params}`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
-          fetch(`${API_URL}/erp/readiness?${params}`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
-        ]);
-        if (!timelineRes.ok) {
-          const data = await timelineRes.json().catch(() => ({}));
-          throw new Error(data.message || "Could not load case.");
-        }
-        const timeline = await timelineRes.json();
-        setBooking(timeline.booking || null);
-        if (promisesRes.ok) {
-          const promiseData = await promisesRes.json();
-          setPromises(
-            Array.isArray(promiseData.data)
-              ? promiseData.data
-              : Array.isArray(promiseData)
-                ? promiseData
-                : Array.isArray(timeline.promises)
-                  ? timeline.promises
-                  : [],
-          );
-        } else {
-          setPromises(Array.isArray(timeline.promises) ? timeline.promises : []);
-        }
-        if (readyRes.ok) {
-          setCaseReadiness(await readyRes.json());
-        } else {
-          setCaseReadiness(null);
-        }
-        setMessage("");
-      } catch (error) {
-        setBooking(null);
-        setPromises([]);
-        setCaseReadiness(null);
-        setMessage(error instanceof Error ? error.message : "Could not load case.");
-      } finally {
-        setCaseLoading(false);
-      }
-    },
-    [token],
-  );
-
-  useEffect(() => {
-    void Promise.resolve().then(() => loadWorklist());
-  }, [loadWorklist]);
-
-  useEffect(() => {
-    if (!bookingFromUrl) return;
-    void Promise.resolve().then(() => loadCase(bookingFromUrl));
-  }, [bookingFromUrl, loadCase]);
-
-  const history = Array.isArray(booking?.changeHistory) ? [...booking.changeHistory].reverse() : [];
-
+function Desk() {
+  const bookingId = useSearchParams().get("bookingId");
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const [query, setQuery] = useState("");
   return (
-    <div>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          gap: 12,
-          flexWrap: "wrap",
-          marginBottom: 24,
-        }}
+    <div className="erp-stack">
+      <PageHead
+        title="To-do and cases"
+        note="What needs doing now, and everything that happened on a job."
       >
-        <div>
-          <h2 style={{ fontSize: 22, fontWeight: 800 }}>ERP Cases</h2>
-          <p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginTop: 4 }}>
-            Open jobs, promises, and change history for dispatch follow-through.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="admin-btn admin-btn-secondary"
-          onClick={loadWorklist}
-          disabled={loading}
+        <form
+          role="search"
+          className="erp-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setQuery(text.trim());
+            router.push("/admin/erp");
+          }}
         >
-          <span className="material-symbols-outlined">refresh</span>
-          Refresh
-        </button>
-      </div>
-
-      {message ? (
-        <div className="admin-card" style={{ padding: 12, marginBottom: 16 }}>
-          {message}
-        </div>
-      ) : null}
-
-      <div className="admin-stats-grid" style={{ marginBottom: 24 }}>
-        <div className="admin-card admin-metric-card">
-          <div className="admin-metric-label">Worklist</div>
-          <div className="admin-metric-value">{total}</div>
-        </div>
-        <div className="admin-card admin-metric-card">
-          <div className="admin-metric-label">Active jobs</div>
-          <div className="admin-metric-value">{readiness?.activeJobs ?? "—"}</div>
-        </div>
-        <div className="admin-card admin-metric-card">
-          <div className="admin-metric-label">Pending promises</div>
-          <div className="admin-metric-value">{readiness?.pendingPromises ?? "—"}</div>
-        </div>
-        <div className="admin-card admin-metric-card">
-          <div className="admin-metric-label">
-            Close stock open{dailyClose?.date ? ` (${dailyClose.date})` : ""}
-          </div>
-          <div className="admin-metric-value">{dailyClose?.counts?.stockNotReturned ?? "—"}</div>
-        </div>
-        <div className="admin-card admin-metric-card">
-          <div className="admin-metric-label">Close unsettled earnings</div>
-          <div className="admin-metric-value">
-            {dailyClose?.counts?.earningsNotInSettlement ?? "—"}
-          </div>
-        </div>
-        <div className="admin-card admin-metric-card">
-          <div className="admin-metric-label">
-            Shadow pay-run techs{payRun?.date ? ` (${payRun.date})` : ""}
-          </div>
-          <div className="admin-metric-value">{payRun?.totals?.technicians ?? "—"}</div>
-          <div className="admin-metric-label" style={{ marginTop: 8 }}>
-            {payRun?.totals?.minutesWorked != null
-              ? `${payRun.totals.minutesWorked} min · ₹${((payRun.totals.total ?? 0) / 100).toFixed(
-                  0,
-                )} earnings`
-              : "No timesheets or day earnings"}
-          </div>
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="admin-card" style={{ padding: 32, textAlign: "center" }}>
-          Loading worklist...
-        </div>
-      ) : rows.length === 0 ? (
-        <div className="admin-card" style={{ padding: 32, textAlign: "center" }}>
-          No open cases.
-        </div>
+          <input
+            className="admin-input"
+            style={{ width: 280 }}
+            type="search"
+            aria-label="Find a case"
+            placeholder="Phone, name, serial or invoice number"
+            minLength={3}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <button className="admin-btn admin-btn-secondary admin-btn-sm">Find</button>
+        </form>
+      </PageHead>
+      {bookingId ? (
+        <Case key={bookingId} id={bookingId} />
+      ) : query ? (
+        <Results query={query} onClear={() => setQuery("")} />
       ) : (
-        <div className="admin-table-wrap">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Booking</th>
-                <th>Service</th>
-                <th>Technician</th>
-                <th>Reason</th>
-                <th>Overdue</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr
-                  key={row._id}
-                  style={
-                    selectedId === row._id
-                      ? { background: "var(--admin-surface-2, #f6f6f6)" }
-                      : undefined
-                  }
-                >
-                  <td>
-                    <Link href={`/admin/bookings/${row._id}`}>
-                      #{row._id.slice(-6).toUpperCase()}
-                    </Link>
-                    <br />
-                    <small>{row.contactPhone || "—"}</small>
-                  </td>
-                  <td>{labelOf(row.serviceId)}</td>
-                  <td>{labelOf(row.technicianId)}</td>
-                  <td>
-                    <span className="admin-badge">{caseReason(row)}</span>
-                  </td>
-                  <td>{overdueLabel(row)}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn-primary admin-btn-sm"
-                      onClick={() => loadCase(row._id)}
-                    >
-                      Open case
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <TodoList />
+      )}
+    </div>
+  );
+}
+
+function TodoList() {
+  const load = useLoad<Todo>("erp/todo");
+  const [team, setTeam] = useState("");
+  const data = load.data;
+  const teams = [...new Set(data?.data.map((item) => item.ownerRole))];
+  return (
+    <>
+      <Cards
+        items={[
+          { label: "To do", value: data?.total ?? "—" },
+          { label: "Overdue", value: data?.overdue ?? "—" },
+        ]}
+      />
+      <div className="erp-row erp-between">
+        {teams.length > 1 ? (
+          <Tabs
+            value={team}
+            onChange={setTeam}
+            tabs={[
+              { value: "", label: "Everyone" },
+              ...teams.map((role) => ({ value: role as string, label: roleLabel(role) })),
+            ]}
+          />
+        ) : (
+          <span />
+        )}
+        <Act onClick={() => void load.reload()}>Refresh</Act>
+      </div>
+      <DataTable
+        load={load}
+        empty="Nothing to do. Everything is up to date."
+        head={["What to do", "Case", "Technician", "Team", "Due", ""]}
+        rows={data?.data
+          .filter((item) => !team || item.ownerRole === team)
+          .map((item) => ({
+            key: item.id,
+            cells: [
+              <div key="t">
+                <strong>{item.title}</strong>
+                {item.detail && <div className="erp-dim">{item.detail}</div>}
+              </div>,
+              item.bookingId ? (
+                <Link key="c" href={`/admin/erp?bookingId=${item.bookingId}`}>
+                  {shortId(item.bookingId)}
+                </Link>
+              ) : (
+                "—"
+              ),
+              item.technicianName ?? "—",
+              roleLabel(item.ownerRole),
+              <div key="d">
+                {item.overdue && <Badge code="OVERDUE" />}{" "}
+                {item.dueAt ? when(item.dueAt) : `Since ${when(item.since)}`}
+              </div>,
+              <Link key="go" href={item.href} className="admin-btn admin-btn-primary admin-btn-sm">
+                Open
+              </Link>,
+            ],
+          }))}
+      />
+    </>
+  );
+}
+
+function Results({ query, onClear }: { query: string; onClear: () => void }) {
+  const load = useLoad<Found>(`erp/search?q=${encodeURIComponent(query)}`);
+  return (
+    <>
+      <div className="erp-row">
+        <Act onClick={onClear}>Back to the to-do list</Act>
+        {load.data?.more && (
+          <span className="erp-dim">Showing the newest 20. Type more to narrow it down.</span>
+        )}
+      </div>
+      <DataTable
+        title={`Cases for “${query}”`}
+        load={load}
+        empty="No case found."
+        head={["Case", "Customer", "Service", "Technician", "Serial / invoice", "Status"]}
+        rows={load.data?.data.map((row) => ({
+          key: row._id,
+          cells: [
+            <div key="c">
+              <Link href={`/admin/erp?bookingId=${row._id}`}>{shortId(row._id)}</Link>
+              <div className="erp-dim">{when(row.createdAt)}</div>
+            </div>,
+            <div key="u">
+              {row.userId?.fullName || "No name"}
+              <div className="erp-dim">{row.contactPhone || row.userId?.phone}</div>
+            </div>,
+            refName(row.serviceId),
+            refName(row.technicianId),
+            [row.productDetails?.serialNumber, row.jobDetails?.invoiceNumber]
+              .filter(Boolean)
+              .join(", ") || "—",
+            words(row.status),
+          ],
+        }))}
+      />
+    </>
+  );
+}
+
+const DUE_FIELDS = (initial?: string): FormField[] => [
+  { name: "day", label: "Due on", type: "date", initial: initial ? istDay(initial) : istDay() },
+  {
+    name: "time",
+    label: "Due at",
+    type: "time",
+    initial: initial
+      ? new Date(initial).toLocaleTimeString("en-GB", {
+          timeZone: "Asia/Kolkata",
+          hour: "2-digit",
+          minute: "2-digit",
+        })
+      : "18:00",
+  },
+];
+const OWNER_FIELD = (initial = "SUPPORT"): FormField => ({
+  name: "ownerRole",
+  label: "Team that must do it",
+  type: "select",
+  options: OWNERS.map((r) => ({ value: r.value, label: r.label })),
+  initial,
+});
+
+function Case({ id }: { id: string }) {
+  const { user } = useAuth();
+  const load = useLoad<Timeline>(`erp/case-timeline?bookingId=${encodeURIComponent(id)}`);
+  const ready = useLoad<Ready>(`erp/readiness?bookingId=${encodeURIComponent(id)}`);
+  const { ask, send, ui } = useActions(load.reload);
+  const data = load.data;
+  const canPromise = hasRole(user, "SUPPORT");
+  const canUpdate = hasRole(user, "SUPPORT", "DISPATCH", "STORES", "FINANCE", "SUPERVISOR");
+  if (load.error)
+    return (
+      <>
+        <Notice bad>{load.error}</Notice>
+        <Link href="/admin/erp">Back to the to-do list</Link>
+      </>
+    );
+  return (
+    <>
+      <div className="erp-row">
+        <Link href="/admin/erp" className="admin-btn admin-btn-secondary admin-btn-sm">
+          Back to the to-do list
+        </Link>
+        <Link href={`/admin/bookings/${id}`} className="admin-btn admin-btn-primary admin-btn-sm">
+          Open booking
+        </Link>
+        {hasRole(user, "DISPATCH") && (
+          <Link
+            href={`/admin/schedule?booking=${id}${data?.booking.scheduledStart ? `&date=${istDay(data.booking.scheduledStart)}` : ""}`}
+            className="admin-btn admin-btn-secondary admin-btn-sm"
+          >
+            Open schedule
+          </Link>
+        )}
+      </div>
+      {ui}
+      <Cards
+        items={[
+          {
+            label: `Case ${shortId(id)}`,
+            value: words(data?.booking.status),
+            note: data?.booking.contactPhone,
+          },
+          { label: "Service", value: refName(data?.booking.serviceId) },
+          {
+            label: "Technician",
+            value: refName(data?.booking.technicianId),
+            note: data?.booking.scheduledStart && `Planned ${when(data.booking.scheduledStart)}`,
+          },
+          {
+            label: "Ready to go",
+            value: ready.data ? (ready.data.ready ? "Yes" : "No") : "—",
+            note: ready.data?.blockers?.join(". "),
+          },
+        ]}
+      />
+      {!!ready.data?.shortlist?.length && (
+        <div className="admin-card" style={{ padding: 16, fontSize: 13 }}>
+          <strong>Technicians who could take it</strong>
+          {ready.data.shortlist.map((t) => (
+            <div key={t.technicianId}>
+              {t.name || shortId(t.technicianId)}
+              {t.why?.length ? `: ${t.why.join(", ")}` : ""}
+            </div>
+          ))}
         </div>
       )}
-
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginTop: 16,
-        }}
-      >
-        <span style={{ fontSize: 13, color: "var(--admin-text-dim)" }}>{total} open cases</span>
-        <div style={{ display: "flex", gap: 8 }}>
-          <button
-            type="button"
-            className="admin-btn admin-btn-secondary admin-btn-sm"
-            disabled={page <= 1}
-            onClick={() => setPage((value) => value - 1)}
+      {canPromise && (
+        <div>
+          <Act
+            main
+            onClick={() =>
+              ask({
+                title: "Add a promise",
+                note: "Write down what the customer was told, who must do it, and by when.",
+                fields: [
+                  {
+                    name: "type",
+                    label: "Kind",
+                    type: "select",
+                    options: PROMISE_TYPES.map((value) => ({ value, label: words(value) })),
+                  },
+                  { name: "description", label: "What was promised", type: "textarea" },
+                  OWNER_FIELD(),
+                  ...DUE_FIELDS(),
+                ],
+                confirm: "Add promise",
+                submit: (v) =>
+                  send("POST", "case-promises", {
+                    bookingId: id,
+                    type: v.type,
+                    description: v.description,
+                    ownerRole: v.ownerRole,
+                    dueAt: istMoment(v.day, v.time),
+                  }),
+              })
+            }
           >
-            Previous
-          </button>
-          <button
-            type="button"
-            className="admin-btn admin-btn-secondary admin-btn-sm"
-            disabled={page * 50 >= total}
-            onClick={() => setPage((value) => value + 1)}
-          >
-            Next
-          </button>
+            Add promise
+          </Act>
         </div>
-      </div>
-
-      {selectedId ? (
-        <div className="admin-card" style={{ marginTop: 24, padding: 20 }}>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              gap: 12,
-              flexWrap: "wrap",
-              marginBottom: 16,
-            }}
-          >
-            <div>
-              <h3 style={{ fontSize: 16, fontWeight: 800 }}>
-                Case #{selectedId.slice(-6).toUpperCase()}
-              </h3>
-              <p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginTop: 4 }}>
-                History, promises, and readiness for this booking.
-              </p>
-            </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Link
-                href={`/admin/bookings/${selectedId}`}
-                className="admin-btn admin-btn-secondary admin-btn-sm"
-              >
-                Open booking
-              </Link>
-              <Link
-                href={`/admin/schedule?booking=${selectedId}${
-                  booking?.scheduledStart
-                    ? `&date=${new Date(booking.scheduledStart).toISOString().slice(0, 10)}`
-                    : ""
-                }`}
-                className="admin-btn admin-btn-secondary admin-btn-sm"
-              >
-                Open schedule
-              </Link>
-              <button
-                type="button"
-                className="admin-btn admin-btn-ghost admin-btn-sm"
-                onClick={() => {
-                  setSelectedId("");
-                  setBooking(null);
-                  setPromises([]);
-                  setCaseReadiness(null);
-                }}
-              >
-                Close
-              </button>
-            </div>
-          </div>
-
-          {caseLoading ? (
-            <p>Loading case...</p>
-          ) : (
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-                gap: 16,
-              }}
-            >
-              <section>
-                <h4 style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>
-                  Readiness{" "}
-                  {caseReadiness ? (
-                    <span
-                      className="admin-badge"
-                      style={{
-                        marginLeft: 6,
-                        background: caseReadiness.ready
-                          ? "var(--admin-success, #1b7f4e)"
-                          : "var(--admin-error, #b42318)",
-                        color: "#fff",
-                      }}
-                    >
-                      {caseReadiness.ready ? "Ready" : "Blocked"}
-                    </span>
-                  ) : null}
-                </h4>
-                <p style={{ fontSize: 13, lineHeight: 1.6 }}>
-                  Branch active jobs: <strong>{readiness?.activeJobs ?? "—"}</strong>
-                  <br />
-                  Branch pending promises: <strong>{readiness?.pendingPromises ?? "—"}</strong>
-                </p>
-                {caseReadiness?.blockers?.length ? (
-                  <ul style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: 13 }}>
-                    {caseReadiness.blockers.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p style={{ fontSize: 13, color: "var(--admin-text-dim)", marginTop: 8 }}>
-                    {caseReadiness?.ready
-                      ? "No blockers for this case."
-                      : "Case readiness unavailable."}
-                  </p>
-                )}
-                {caseReadiness?.shortlist?.length ? (
-                  <div style={{ marginTop: 10, fontSize: 13 }}>
-                    <strong>Shortlist</strong>
-                    <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
-                      {caseReadiness.shortlist.map((tech) => (
-                        <li key={tech.technicianId}>
-                          {tech.name || tech.technicianId.slice(-6)}
-                          {tech.why?.length ? ` — ${tech.why.join(", ")}` : ""}
-                        </li>
-                      ))}
-                    </ul>
+      )}
+      <DataTable
+        title="Promises"
+        load={load}
+        empty="No promises on this case."
+        head={["Promise", "Team", "Due", "Calls and messages", "Status", ""]}
+        rows={data?.promises.map((p) => ({
+          key: p._id,
+          cells: [
+            <div key="p">
+              <strong>{words(p.type)}</strong>
+              <div>{p.description}</div>
+              {p.resolution && <div className="erp-dim">Result: {p.resolution}</div>}
+            </div>,
+            roleLabel(p.ownerRole),
+            <div key="d">
+              {p.status === "PENDING" && p.dueAt && new Date(p.dueAt) < new Date() && (
+                <Badge code="OVERDUE" />
+              )}{" "}
+              {when(p.dueAt)}
+            </div>,
+            p.contacts?.length
+              ? p.contacts.map((c, i) => (
+                  <div key={i}>
+                    {when(c.at)}: {words(c.channel)}, {words(c.outcome).toLowerCase()}{" "}
+                    {c.note && `(${c.note})`}
                   </div>
-                ) : null}
-              </section>
-
-              <section>
-                <h4 style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>
-                  Promises ({promises.length})
-                </h4>
-                {promises.length === 0 ? (
-                  <p style={{ fontSize: 13, color: "var(--admin-text-dim)" }}>
-                    No promises on this case.
-                  </p>
-                ) : (
-                  <ul style={{ listStyle: "none", padding: 0, margin: 0, fontSize: 13 }}>
-                    {promises.map((item) => (
-                      <li
-                        key={item._id}
-                        style={{
-                          padding: "8px 0",
-                          borderBottom: "1px solid var(--admin-border, #e5e5e5)",
-                        }}
-                      >
-                        <strong>{item.type || "Promise"}</strong> · {item.status || "—"}
-                        <br />
-                        <span style={{ color: "var(--admin-text-dim)" }}>
-                          {item.description || "No description"}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-
-              <section style={{ gridColumn: "1 / -1" }}>
-                <h4 style={{ fontSize: 13, fontWeight: 800, marginBottom: 8 }}>
-                  Change history ({history.length})
-                </h4>
-                {history.length === 0 ? (
-                  <p style={{ fontSize: 13, color: "var(--admin-text-dim)" }}>
-                    No history recorded.
-                  </p>
-                ) : (
-                  <div className="admin-table-wrap">
-                    <table className="admin-table">
-                      <thead>
-                        <tr>
-                          <th>When</th>
-                          <th>Field</th>
-                          <th>From</th>
-                          <th>To</th>
-                          <th>Actor</th>
-                          <th>Reason</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {history.map((entry, index) => (
-                          <tr key={`${entry.at}-${entry.field}-${index}`}>
-                            <td>{entry.at ? new Date(entry.at).toLocaleString("en-IN") : "—"}</td>
-                            <td>{entry.field || "—"}</td>
-                            <td>
-                              <code style={{ fontSize: 11 }}>
-                                {JSON.stringify(entry.previous ?? null)}
-                              </code>
-                            </td>
-                            <td>
-                              <code style={{ fontSize: 11 }}>
-                                {JSON.stringify(entry.next ?? null)}
-                              </code>
-                            </td>
-                            <td>{entry.actorRole || "—"}</td>
-                            <td>{entry.reason || "—"}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </section>
-            </div>
-          )}
-        </div>
-      ) : null}
-    </div>
+                ))
+              : "None",
+            <Badge key="s" code={p.status} />,
+            canUpdate && p.status === "PENDING" && (
+              <div className="erp-row" key="a">
+                <Act
+                  onClick={() =>
+                    ask({
+                      title: "Log a call or message",
+                      fields: [
+                        {
+                          name: "channel",
+                          label: "How",
+                          type: "select",
+                          options: [
+                            { value: "CALL", label: "Phone call" },
+                            { value: "WHATSAPP", label: "WhatsApp" },
+                            { value: "SMS", label: "SMS" },
+                            { value: "EMAIL", label: "Email" },
+                          ],
+                        },
+                        {
+                          name: "outcome",
+                          label: "Result",
+                          type: "select",
+                          options: [
+                            { value: "REACHED", label: "Reached the customer" },
+                            { value: "NO_ANSWER", label: "No answer" },
+                            { value: "WRONG_NUMBER", label: "Wrong number" },
+                          ],
+                        },
+                        { name: "note", label: "Note", type: "textarea", optional: true },
+                      ],
+                      confirm: "Save",
+                      submit: (v) =>
+                        send("POST", `case-promises/${p._id}/contacts`, {
+                          ...v,
+                          note: v.note || undefined,
+                        }),
+                    })
+                  }
+                >
+                  Log contact
+                </Act>
+                <Act
+                  onClick={() =>
+                    ask({
+                      title: "Change the team or time",
+                      fields: [OWNER_FIELD(p.ownerRole), ...DUE_FIELDS(p.dueAt)],
+                      confirm: "Save",
+                      submit: (v) =>
+                        send("PATCH", `case-promises/${p._id}`, {
+                          ownerRole: v.ownerRole,
+                          dueAt: istMoment(v.day, v.time),
+                        }),
+                    })
+                  }
+                >
+                  Change
+                </Act>
+                <Act
+                  main
+                  onClick={() =>
+                    ask({
+                      title: "Promise kept?",
+                      fields: [{ name: "resolution", label: "What was done", type: "textarea" }],
+                      confirm: "Mark as done",
+                      done: "Promise done.",
+                      submit: (v) =>
+                        send("PATCH", `case-promises/${p._id}`, {
+                          status: "RESOLVED",
+                          resolution: v.resolution,
+                        }),
+                    })
+                  }
+                >
+                  Done
+                </Act>
+              </div>
+            ),
+          ],
+        }))}
+      />
+      <DataTable
+        title="Everything that happened"
+        load={load}
+        empty="Nothing recorded yet."
+        head={["When", "What", "Details"]}
+        rows={data?.events.map((event, index) => ({
+          key: `${event.at}-${index}`,
+          cells: [when(event.at), event.title, event.detail || "—"],
+        }))}
+      />
+    </>
   );
 }

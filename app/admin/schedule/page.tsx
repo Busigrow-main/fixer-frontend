@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/app/context/AuthContext";
+import { technicianListPath } from "@/app/lib/erp";
 import { API_URL } from "@/app/config";
 import StaffSlotModal, { StaffSlotBooking } from "@/app/admin/components/StaffSlotModal";
 import {
@@ -78,7 +79,7 @@ function errorText(data: any, fallback: string): string {
  * start / extend / complete jobs, flag parts waits, and fix jobs that have no time yet.
  */
 export default function AdminSchedulePage() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [day, setDay] = useState(istDateKey());
   const [data, setData] = useState<DaySchedule | null>(null);
   const [technicians, setTechnicians] = useState<any[]>([]);
@@ -100,7 +101,7 @@ export default function AdminSchedulePage() {
     try {
       const [scheduleRes, techRes] = await Promise.all([
         fetch(`${API_URL}/admin/schedule?date=${day}`, { headers: { Authorization: `Bearer ${token}` } }),
-        fetch(`${API_URL}/admin/technicians`, { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(`${API_URL}${technicianListPath(user)}`, { headers: { Authorization: `Bearer ${token}` } }),
       ]);
       if (!scheduleRes.ok) throw new Error("Could not load the schedule");
       const next: DaySchedule = await scheduleRes.json();

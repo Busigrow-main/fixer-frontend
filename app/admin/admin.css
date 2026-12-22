@@ -1602,3 +1602,58 @@ html[data-admin-theme="dark"] {
   color: #fff !important;
   border-color: var(--admin-accent) !important;
 }
+
+/* ─── ERP screens ────────────────────────────────────────────── */
+
+.erp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.erp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.erp-between {
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.erp-dim {
+  font-size: 13px;
+  color: var(--admin-text-dim);
+}
+
+.erp-notice {
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.erp-empty {
+  padding: 28px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--admin-text-dim);
+}
+
+.erp-table td {
+  max-width: 340px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.erp-dialog {
+  margin: auto;
+  padding: 0;
+  color: var(--admin-text);
+}
+
+.erp-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
