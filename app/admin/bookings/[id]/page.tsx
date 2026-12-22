@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
-import { technicianListPath } from "@/app/lib/erp";
+import { hasRole, technicianListPath } from "@/app/lib/erp";
 import ManageVisitsModal from "../ManageVisitsModal";
 import AddPartModal from "../AddPartModal";
 import BookingMoney from "@/app/admin/components/BookingMoney";
@@ -634,7 +634,10 @@ export default function BookingDetailPage() {
   const assignmentBlocked = booking.isBilled || isAssignBlockedStatus(booking.status);
   const partnerTechnicians = filterAssignableTechnicians(technicians, currentTechnicianId);
   const sheetLocked = Boolean(booking.sheetLockedAt);
-  const sheetReadOnly = Boolean(booking.isBilled || liveFromTech || sheetLocked);
+  const isAdmin = user?.role === "ADMIN";
+  const canDispatch = hasRole(user, "DISPATCH");
+  // The job sheet and bill can be changed by admins only, as the API requires.
+  const sheetReadOnly = !isAdmin || Boolean(booking.isBilled || liveFromTech || sheetLocked);
   const lastSheetUpdate = booking.jobSheetUpdatedAt
     ? new Date(booking.jobSheetUpdatedAt).toLocaleTimeString()
     : null;
@@ -790,18 +793,22 @@ export default function BookingDetailPage() {
           >
             <span className="material-symbols-outlined">receipt_long</span> Tax Invoice
           </button>
-          <button
-            className="admin-btn admin-btn-ghost admin-btn-sm"
-            onClick={() => setVisitModalVisible(true)}
-          >
-            <span className="material-symbols-outlined">calendar_month</span> Manage Visits
-          </button>
-          <button
-            className="admin-btn admin-btn-primary"
-            onClick={() => setAddPartModalVisible(true)}
-          >
-            <span className="material-symbols-outlined">build</span> Add Part
-          </button>
+          {canDispatch && (
+            <button
+              className="admin-btn admin-btn-ghost admin-btn-sm"
+              onClick={() => setVisitModalVisible(true)}
+            >
+              <span className="material-symbols-outlined">calendar_month</span> Manage Visits
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              className="admin-btn admin-btn-primary"
+              onClick={() => setAddPartModalVisible(true)}
+            >
+              <span className="material-symbols-outlined">build</span> Add Part
+            </button>
+          )}
         </div>
       </div>
 
@@ -1303,13 +1310,15 @@ export default function BookingDetailPage() {
               >
                 Visits History
               </h3>
-              <button
-                className="admin-btn admin-btn-ghost admin-btn-sm"
-                onClick={() => setVisitModalVisible(true)}
-                disabled={booking.isBilled}
-              >
-                + Manage Visits
-              </button>
+              {canDispatch && (
+                <button
+                  className="admin-btn admin-btn-ghost admin-btn-sm"
+                  onClick={() => setVisitModalVisible(true)}
+                  disabled={booking.isBilled}
+                >
+                  + Manage Visits
+                </button>
+              )}
             </div>
             {visits.length === 0 ? (
               <div style={{ color: "var(--admin-text-dim)", fontSize: 13 }}>
@@ -1414,12 +1423,14 @@ export default function BookingDetailPage() {
               >
                 Spare Parts Consumed
               </h3>
-              <button
-                className="admin-btn admin-btn-ghost admin-btn-sm"
-                onClick={() => setAddPartModalVisible(true)}
-              >
-                + Add Part
-              </button>
+              {isAdmin && (
+                <button
+                  className="admin-btn admin-btn-ghost admin-btn-sm"
+                  onClick={() => setAddPartModalVisible(true)}
+                >
+                  + Add Part
+                </button>
+              )}
             </div>
             {(() => {
               const allParts = visits.flatMap((v) => v.partsUsed || []);
@@ -1737,7 +1748,7 @@ export default function BookingDetailPage() {
             </div>
           )}
 
-          {jobFinished ? (
+          {jobFinished && hasRole(user, "SUPERVISOR") ? (
             <div className="admin-card" style={{ background: "var(--admin-surface-2)" }}>
               <h3
                 style={{
@@ -1840,141 +1851,163 @@ export default function BookingDetailPage() {
             </div>
           ) : null}
 
-          <div className="admin-card" style={{ background: "var(--admin-surface-2)" }}>
-            <h3
-              style={{
-                fontSize: 14,
-                textTransform: "uppercase",
-                letterSpacing: 1,
-                color: "var(--admin-text-muted)",
-                marginBottom: 16,
-              }}
-            >
-              Management
-            </h3>
-
-            <div style={{ marginBottom: 16 }}>
-              <label className="admin-label">Service Type</label>
-              <select
-                className="admin-input admin-select"
-                value={serviceProperties.serviceType}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setServiceProperties({ ...serviceProperties, serviceType: val });
-                  handleUpdateServiceProperties({ ...serviceProperties, serviceType: val });
+          {canDispatch && (
+            <div className="admin-card" style={{ background: "var(--admin-surface-2)" }}>
+              <h3
+                style={{
+                  fontSize: 14,
+                  textTransform: "uppercase",
+                  letterSpacing: 1,
+                  color: "var(--admin-text-muted)",
+                  marginBottom: 16,
                 }}
-                disabled={updating || booking.isBilled}
               >
-                <option value="REPAIR">REPAIR</option>
-                <option value="INSTALLATION">INSTALLATION</option>
-                <option value="MAINTENANCE">MAINTENANCE</option>
-                <option value="WARRANTY_CHECK">WARRANTY_CHECK</option>
-              </select>
-            </div>
+                Management
+              </h3>
 
-            <div style={{ marginBottom: 16 }}>
-              <label className="admin-label">Payment Status</label>
-              <select
-                className="admin-input admin-select"
-                value={serviceProperties.paymentStatus}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setServiceProperties({ ...serviceProperties, paymentStatus: val });
-                  handleUpdateServiceProperties({ ...serviceProperties, paymentStatus: val });
-                }}
-                disabled={updating || booking.isBilled}
-              >
-                <option value="UNPAID">PENDING</option>
-                {/* Paid is set only by recording a payment, so a receipt and earnings always exist. */}
-                <option value="PAID_CASH" disabled>
-                  PAID (CASH)
-                </option>
-                <option value="PAID_ONLINE" disabled>
-                  PAID (ONLINE)
-                </option>
-                <option value="WARRANTY_SERVICE">WARRANTY SERVICE</option>
-              </select>
-              {serviceProperties.paymentStatus === "UNPAID" &&
-                Number(booking.invoiceData?.totalAmount || 0) > 0 &&
-                (booking.technicianId?._id || booking.technicianId) && (
-                  <a
-                    href="#payment"
-                    className="admin-btn admin-btn-primary"
-                    style={{ marginTop: 8, width: "100%" }}
-                  >
-                    Record payment ({formatInr(Number(booking.invoiceData.totalAmount))})
-                  </a>
+              <div style={{ marginBottom: 16 }}>
+                <label className="admin-label">Service Type</label>
+                <select
+                  className="admin-input admin-select"
+                  value={serviceProperties.serviceType}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setServiceProperties({ ...serviceProperties, serviceType: val });
+                    handleUpdateServiceProperties({ ...serviceProperties, serviceType: val });
+                  }}
+                  disabled={updating || booking.isBilled}
+                >
+                  <option value="REPAIR">REPAIR</option>
+                  <option value="INSTALLATION">INSTALLATION</option>
+                  <option value="MAINTENANCE">MAINTENANCE</option>
+                  <option value="WARRANTY_CHECK">WARRANTY_CHECK</option>
+                </select>
+              </div>
+
+              <div style={{ marginBottom: 16 }}>
+                <label className="admin-label">Payment Status</label>
+                <select
+                  className="admin-input admin-select"
+                  value={serviceProperties.paymentStatus}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setServiceProperties({ ...serviceProperties, paymentStatus: val });
+                    handleUpdateServiceProperties({ ...serviceProperties, paymentStatus: val });
+                  }}
+                  disabled={updating || booking.isBilled}
+                >
+                  <option value="UNPAID">PENDING</option>
+                  {/* Paid is set only by recording a payment, so a receipt and earnings always exist. */}
+                  <option value="PAID_CASH" disabled>
+                    PAID (CASH)
+                  </option>
+                  <option value="PAID_ONLINE" disabled>
+                    PAID (ONLINE)
+                  </option>
+                  <option value="WARRANTY_SERVICE">WARRANTY SERVICE</option>
+                </select>
+                {serviceProperties.paymentStatus === "UNPAID" &&
+                  Number(booking.invoiceData?.totalAmount || 0) > 0 &&
+                  (booking.technicianId?._id || booking.technicianId) && (
+                    <a
+                      href="#payment"
+                      className="admin-btn admin-btn-primary"
+                      style={{ marginTop: 8, width: "100%" }}
+                    >
+                      Record payment ({formatInr(Number(booking.invoiceData.totalAmount))})
+                    </a>
+                  )}
+              </div>
+
+              <div style={{ marginBottom: 16 }}>
+                <label className="admin-label">Status</label>
+                <select
+                  className="admin-input admin-select"
+                  value={booking.status}
+                  onChange={(e) => handleStatusChange(e.target.value)}
+                  disabled={updating}
+                >
+                  {statusOptions(booking.status).map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div style={{ marginBottom: 16 }}>
+                <label className="admin-label">Assigned Technician</label>
+                {currentIsFixxerStaff && (
+                  <div style={{ fontSize: 13, marginBottom: 6 }}>
+                    {currentTechnician?.name || "Fixxer technician"} · Fixxer
+                  </div>
                 )}
-            </div>
-
-            <div style={{ marginBottom: 16 }}>
-              <label className="admin-label">Status</label>
-              <select
-                className="admin-input admin-select"
-                value={booking.status}
-                onChange={(e) => handleStatusChange(e.target.value)}
-                disabled={updating}
-              >
-                {statusOptions(booking.status).map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div style={{ marginBottom: 16 }}>
-              <label className="admin-label">Assigned Technician</label>
-              {currentIsFixxerStaff && (
-                <div style={{ fontSize: 13, marginBottom: 6 }}>
-                  {currentTechnician?.name || "Fixxer technician"} · Fixxer
-                </div>
-              )}
-              <select
-                className="admin-input admin-select"
-                value={currentIsFixxerStaff ? "" : currentTechnicianId || ""}
-                onChange={(event) => handleAssignTechnician(event.target.value)}
-                disabled={updating || assignmentBlocked}
-              >
-                <option value="">
-                  {currentIsFixxerStaff ? "Unassign Fixxer technician" : "Unassigned"}
-                </option>
-                {partnerTechnicians.map((technician) => (
-                  <option key={technician._id} value={technician._id}>
-                    {technician.name}
-                  </option>
-                ))}
-              </select>
-              {!assignmentBlocked && !currentIsFixxerStaff && !runningJob && (
-                <button
-                  type="button"
-                  className="admin-btn admin-btn-secondary admin-btn-sm"
-                  style={{ marginTop: 8 }}
-                  disabled={updating}
-                  onClick={() => setSlotModal({ mode: "assign" })}
+                <select
+                  className="admin-input admin-select"
+                  value={currentIsFixxerStaff ? "" : currentTechnicianId || ""}
+                  onChange={(event) => handleAssignTechnician(event.target.value)}
+                  disabled={updating || assignmentBlocked}
                 >
-                  Schedule Fixxer
-                </button>
-              )}
-              {!assignmentBlocked && currentIsFixxerStaff && booking.status === "ASSIGNED" && (
-                <button
-                  type="button"
-                  className="admin-btn admin-btn-ghost admin-btn-sm"
-                  style={{ marginTop: 8 }}
-                  disabled={updating}
-                  onClick={() =>
-                    setSlotModal({
-                      mode: "assign",
-                      technicianId: currentTechnicianId,
-                    })
-                  }
-                >
-                  Change technician
-                </button>
-              )}
-              {!booking.scheduledStart &&
-                isFixxerStaff(booking.technicianId) &&
-                ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"].includes(booking.status) && (
+                  <option value="">
+                    {currentIsFixxerStaff ? "Unassign Fixxer technician" : "Unassigned"}
+                  </option>
+                  {partnerTechnicians.map((technician) => (
+                    <option key={technician._id} value={technician._id}>
+                      {technician.name}
+                    </option>
+                  ))}
+                </select>
+                {!assignmentBlocked && !currentIsFixxerStaff && !runningJob && (
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-secondary admin-btn-sm"
+                    style={{ marginTop: 8 }}
+                    disabled={updating}
+                    onClick={() => setSlotModal({ mode: "assign" })}
+                  >
+                    Schedule Fixxer
+                  </button>
+                )}
+                {!assignmentBlocked && currentIsFixxerStaff && booking.status === "ASSIGNED" && (
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-ghost admin-btn-sm"
+                    style={{ marginTop: 8 }}
+                    disabled={updating}
+                    onClick={() =>
+                      setSlotModal({
+                        mode: "assign",
+                        technicianId: currentTechnicianId,
+                      })
+                    }
+                  >
+                    Change technician
+                  </button>
+                )}
+                {!booking.scheduledStart &&
+                  isFixxerStaff(booking.technicianId) &&
+                  ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"].includes(booking.status) && (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        marginTop: 8,
+                        fontSize: 13,
+                      }}
+                    >
+                      <span className="admin-badge admin-badge-warning">No time set</span>
+                      <button
+                        type="button"
+                        className="admin-btn admin-btn-secondary admin-btn-sm"
+                        disabled={updating || assignmentBlocked}
+                        onClick={() => setSlotModal({ mode: "reschedule" })}
+                      >
+                        Set time
+                      </button>
+                    </div>
+                  )}
+                {booking.scheduledStart && booking.scheduledEnd && (
                   <div
                     style={{
                       display: "flex",
@@ -1984,126 +2017,106 @@ export default function BookingDetailPage() {
                       fontSize: 13,
                     }}
                   >
-                    <span className="admin-badge admin-badge-warning">No time set</span>
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn-secondary admin-btn-sm"
-                      disabled={updating || assignmentBlocked}
-                      onClick={() => setSlotModal({ mode: "reschedule" })}
-                    >
-                      Set time
-                    </button>
+                    <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
+                      schedule
+                    </span>
+                    <span>
+                      {new Date(booking.scheduledStart).toLocaleDateString("en-IN", {
+                        timeZone: "Asia/Kolkata",
+                        weekday: "short",
+                        day: "numeric",
+                        month: "short",
+                      })}
+                      {" · "}
+                      {formatIstRange(booking.scheduledStart, booking.scheduledEnd)}
+                    </span>
+                    {["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"].includes(booking.status) &&
+                      isFixxerStaff(booking.technicianId) && (
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn-ghost admin-btn-sm"
+                          disabled={updating || assignmentBlocked}
+                          onClick={() => setSlotModal({ mode: "reschedule" })}
+                        >
+                          {booking.status === "ASSIGNED" ? "Edit schedule" : "Extend"}
+                        </button>
+                      )}
                   </div>
                 )}
-              {booking.scheduledStart && booking.scheduledEnd && (
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    marginTop: 8,
-                    fontSize: 13,
-                  }}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: 16 }}>
-                    schedule
-                  </span>
-                  <span>
-                    {new Date(booking.scheduledStart).toLocaleDateString("en-IN", {
-                      timeZone: "Asia/Kolkata",
-                      weekday: "short",
-                      day: "numeric",
-                      month: "short",
-                    })}
-                    {" · "}
-                    {formatIstRange(booking.scheduledStart, booking.scheduledEnd)}
-                  </span>
-                  {["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"].includes(booking.status) &&
-                    isFixxerStaff(booking.technicianId) && (
-                      <button
-                        type="button"
-                        className="admin-btn admin-btn-ghost admin-btn-sm"
-                        disabled={updating || assignmentBlocked}
-                        onClick={() => setSlotModal({ mode: "reschedule" })}
-                      >
-                        {booking.status === "ASSIGNED" ? "Edit schedule" : "Extend"}
-                      </button>
-                    )}
+                {assignError && (
+                  <p
+                    role="alert"
+                    style={{
+                      marginTop: 8,
+                      padding: "10px 12px",
+                      borderRadius: 8,
+                      background: "rgba(200, 16, 46, 0.12)",
+                      border: "1px solid rgba(200, 16, 46, 0.35)",
+                      color: "#ffb4c0",
+                      fontSize: 13,
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    {assignError}
+                  </p>
+                )}
+              </div>
+
+              {!booking.isBilled && (
+                <div style={{ marginBottom: 16 }}>
+                  <label className="admin-label">FIXXER CODE</label>
+                  <input
+                    className="admin-input"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={6}
+                    placeholder="Code from the customer"
+                    value={fixxerCode}
+                    onChange={(e) => setFixxerCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    disabled={updating}
+                  />
                 </div>
               )}
-              {assignError && (
-                <p
-                  role="alert"
+
+              {isAdmin && !booking.isBilled && (
+                <button
+                  className="admin-btn admin-btn-primary w-full"
                   style={{
-                    marginTop: 8,
-                    padding: "10px 12px",
+                    width: "100%",
+                    justifyContent: "center",
+                    height: 48,
+                    fontSize: 14,
+                    fontWeight: 700,
+                  }}
+                  onClick={handleFinalizeInvoice}
+                  disabled={updating || !booking.technicianId}
+                >
+                  Finalize Billing & Close
+                </button>
+              )}
+              {booking.isBilled && (
+                <div
+                  style={{
+                    background: "rgba(34, 197, 94, 0.1)",
+                    color: "#16a34a",
+                    padding: 12,
                     borderRadius: 8,
-                    background: "rgba(200, 16, 46, 0.12)",
-                    border: "1px solid rgba(200, 16, 46, 0.35)",
-                    color: "#ffb4c0",
                     fontSize: 13,
-                    lineHeight: 1.45,
+                    fontWeight: 600,
+                    textAlign: "center",
                   }}
                 >
-                  {assignError}
-                </p>
+                  <span
+                    className="material-symbols-outlined"
+                    style={{ verticalAlign: "middle", marginRight: 4, fontSize: 18 }}
+                  >
+                    verified
+                  </span>
+                  Service Billed & Completed
+                </div>
               )}
             </div>
-
-            {!booking.isBilled && (
-              <div style={{ marginBottom: 16 }}>
-                <label className="admin-label">FIXXER CODE</label>
-                <input
-                  className="admin-input"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={6}
-                  placeholder="Code from the customer"
-                  value={fixxerCode}
-                  onChange={(e) => setFixxerCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  disabled={updating}
-                />
-              </div>
-            )}
-
-            {!booking.isBilled && (
-              <button
-                className="admin-btn admin-btn-primary w-full"
-                style={{
-                  width: "100%",
-                  justifyContent: "center",
-                  height: 48,
-                  fontSize: 14,
-                  fontWeight: 700,
-                }}
-                onClick={handleFinalizeInvoice}
-                disabled={updating || !booking.technicianId}
-              >
-                Finalize Billing & Close
-              </button>
-            )}
-            {booking.isBilled && (
-              <div
-                style={{
-                  background: "rgba(34, 197, 94, 0.1)",
-                  color: "#16a34a",
-                  padding: 12,
-                  borderRadius: 8,
-                  fontSize: 13,
-                  fontWeight: 600,
-                  textAlign: "center",
-                }}
-              >
-                <span
-                  className="material-symbols-outlined"
-                  style={{ verticalAlign: "middle", marginRight: 4, fontSize: 18 }}
-                >
-                  verified
-                </span>
-                Service Billed & Completed
-              </div>
-            )}
-          </div>
+          )}
 
           {/* Interactive Bill Editor */}
           <div className="admin-card">
@@ -2478,7 +2491,7 @@ export default function BookingDetailPage() {
                 );
               })()}
 
-              {booking.technicianSettlement && (
+              {booking.technicianSettlement && hasRole(user, "FINANCE") && (
                 <div
                   style={{
                     marginTop: 16,

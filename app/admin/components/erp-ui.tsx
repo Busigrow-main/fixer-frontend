@@ -9,7 +9,7 @@ import { words } from "@/app/lib/erp";
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : "Something went wrong. Please try again.";
 
-/** Load one API path (without /v1/). A null path loads nothing. */
+/** Load one API path (without /api/v1/). A null path loads nothing. */
 export function useLoad<T>(path: string | null) {
   const { token } = useAuth();
   const [state, setState] = useState<{ path: string | null; data?: T; error?: string }>({
@@ -20,7 +20,7 @@ export function useLoad<T>(path: string | null) {
     if (!token || !path) return;
     const request = ++latest.current;
     try {
-      const data = await apiFetch<T>(`/v1/${path}`, { token });
+      const data = await apiFetch<T>(`/api/v1/${path}`, { token });
       if (request === latest.current) setState({ path, data });
     } catch (error) {
       if (request === latest.current) setState({ path, error: errorText(error) });
@@ -74,7 +74,7 @@ export function useActions(onDone: () => unknown) {
 
   const send = useCallback(
     <T,>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown) =>
-      apiFetch<T>(`/v1/${path}`, { method, token, body }),
+      apiFetch<T>(`/api/v1/${path}`, { method, token, body }),
     [token],
   );
   const run = async (action: () => Promise<unknown>, done = "Saved.") => {

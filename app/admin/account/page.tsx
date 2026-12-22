@@ -21,7 +21,7 @@ export default function AccountPage() {
     setBusy(true);
     try {
       const { access_token } = await apiFetch<{ access_token: string }>(
-        "/v1/auth/change-password",
+        "/api/v1/auth/change-password",
         {
           method: "POST",
           token,

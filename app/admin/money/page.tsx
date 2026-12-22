@@ -221,7 +221,7 @@ function Bank() {
           label: `${r.kind === "REFUND" ? "Refund" : "Payment"} ${fromPaise(r.amount)}, ${r.method} ${r.reference ?? ""}, booking ${shortId(r.bookingId)}, ${when(r.recordedAt)}`,
         })),
       ...(amount < 0 ? (load.data?.payouts ?? []) : []).map((p) => ({
-        value: `PAYOUT:${p._id}`,
+        value: `PAYOUT_ATTEMPT:${p._id}`,
         amount: Math.abs(p.amount),
         label: `Payout ${fromPaise(p.amount)} to ${refName(p.technicianId)} ${p.providerRef ?? ""}`,
       })),
