@@ -6,6 +6,7 @@ import SocialProofSection from "@/app/components/SocialProofSection";
 import InsuranceBanner from "@/app/components/InsuranceBanner";
 import Footer from "@/app/components/Footer";
 import ServicePickerSection from "@/app/components/ServicePickerSection";
+import HiringBanner from "@/app/components/HiringBanner";
 import FloatingCallButton from "@/app/components/FloatingCallButton";
 
 export default function Home() {
@@ -15,6 +16,7 @@ export default function Home() {
 
       {/* pb-24 on mobile creates space above the fixed bottom nav bar */}
       <main className="pb-mobile-nav md:pb-0">
+        <HiringBanner />
         <Hero />
         <ServicePickerSection />
         <DifferenceSection />

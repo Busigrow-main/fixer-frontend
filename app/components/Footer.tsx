@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useBooking } from "@/app/context/BookingContext";
 import FixxerLogo from "@/app/components/FixxerLogo";
+import { JOIN_PATH } from "@/app/lib/hiring";
 
 const EXPLORE_LINKS = [
   { label: "Services", href: "/services" },
   { label: "Warranty", href: "/warranty" },
   { label: "My Bookings", href: "/my-bookings" },
+  { label: "Join as a technician", href: JOIN_PATH },
 ];
 
 const LEGAL_LINKS = [

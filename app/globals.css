@@ -285,6 +285,10 @@ body {
     /* Prevent content from sitting under the fixed mobile top bar */
     padding-top: 56px;
   }
+  /* The application form has no fixed bar */
+  body:has(.join-shell) {
+    padding-top: 0;
+  }
 
   .mobile-bottom-cta {
     bottom: var(--mobile-nav-total);

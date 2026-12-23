@@ -53,10 +53,10 @@ graph TD
 | | |
 |---|---|
 | Route | `/` → `page.tsx` |
-| Components | `Hero.tsx` → `HeroOffersCarousel.tsx`, `ServicePickerSection.tsx`, `HomeShopSection.tsx`, `DifferenceSection.tsx`, `SocialProofSection.tsx`, `InsuranceBanner.tsx`, `FloatingCallButton.tsx` |
+| Components | `HiringBanner.tsx` (shown while the hiring form is open), `Hero.tsx` → `HeroOffersCarousel.tsx`, `ServicePickerSection.tsx`, `HomeShopSection.tsx`, `DifferenceSection.tsx`, `SocialProofSection.tsx`, `InsuranceBanner.tsx`, `FloatingCallButton.tsx` |
 | Libs | `lib/services.ts` (static service/appliance catalogue for UI), `lib/services-api.ts`, `lib/offers-api.ts`, `lib/shop-routes.ts` |
-| API | `GET /services`, `GET /offers` |
-| Backend | `services`, `offers` |
+| API | `GET /services`, `GET /offers`, `GET /hiring/form` |
+| Backend | `services`, `offers`, `hiring` |
 | Unused/alt | `IndiaMartHero.tsx`, `AppliancesSection.tsx`, `SearchBar.tsx` (spare-part search) are not on the current home page. `components/experiments/*.disabled` is off. |
 
 ### 3.2 Services & booking
@@ -148,6 +148,14 @@ graph TD
 | Static | `/warranty`, `/insurance`, `/privacy`, `/terms` (each page + `Navbar`/`Footer`), `components/ComingSoonPage.tsx` |
 | Email preview | `/email-preview` → `email-preview/page.tsx` → `GET /email-preview` (backend `bookings/email-preview.controller.ts`) |
 
+### 3.12 Technician application form
+| | |
+|---|---|
+| Route | `/join` → `join/page.tsx`, `join/JoinForm.tsx` (Google sign-in, 5 steps, autosave, Hindi). QR: `public/join-qr.svg` |
+| Libs | `lib/hiring.ts` (layout, words, `cleanAnswers`; the API repeats the cleaning in `hiring/hiring.form.ts`: change both) |
+| API | `GET /hiring/form`, `GET /hiring/application`, `PUT /hiring/application/steps/:step`, `POST /hiring/application/submit`, `DELETE /hiring/application` |
+| Tests | `lib/hiring.test.ts` |
+
 ---
 
 ## 4. Admin console — feature → files
@@ -178,6 +186,7 @@ Shell: `admin/layout.tsx` (sidebar nav, admin auth guard via `AuthContext`). Log
 | Change password `/admin/account` | `admin/account/page.tsx` | `components/erp-ui.tsx`, `lib/erp.ts` | `/auth/change-password` | auth |
 | Staff slot change-preview | `admin/components/StaffSlotModal.tsx` (reschedule) | `lib/admin-schedule.ts` | `GET /erp/change-preview?bookingId&newStart&newEnd` | erp |
 | Technicians `/admin/technicians` | `admin/technicians/page.tsx`, `admin/technicians/[id]/page.tsx` | — | `/admin/technicians[/:id\|/:id/details\|/:id/verification[/request]\|/:id/{activate,deactivate,approve,reject}]`, `/admin/technicians/verifications/:doc/{approve,reject}` | technicians |
+| Technician hiring `/admin/hiring` | `admin/hiring/page.tsx` (applications, form settings), `admin/hiring/[id]/page.tsx` | `lib/hiring-admin.ts`, `components/erp-ui.tsx` | `/admin/hiring[/settings\|/:id[/move\|/checks\|/notes\|/reject\|/reopen]]` | hiring |
 | Part requests `/admin/part-requests` | `admin/part-requests/page.tsx` | `lib/admin-part-requests-api.ts` | `/admin/part-requests` + `/quarantine` + `/:id/{approve,deny,cancel,issue,handover,consume,returns}` | visits (admin part requests) |
 | Spare parts `/admin/spare-parts` | `admin/spare-parts/page.tsx` | `lib/utils.ts` | `/spare-parts[/:id]`, `/spare-parts/meta/categories`, `/admin/spare-parts/export` | spare-parts, admin |
 | Bulk upload `/admin/spare-parts/bulk-upload` | `admin/spare-parts/bulk-upload/page.tsx` | — | `/admin/spare-parts/{bulk-upload,template}` | admin → spare-parts |

@@ -64,6 +64,7 @@ const NAV_SECTIONS: NavSection[] = [
     title: "Office",
     items: [
       { href: "/admin/erp", icon: "checklist", label: "To-do and Cases" },
+      { href: "/admin/hiring", icon: "person_add", label: "Technician Hiring" },
       { href: "/admin/people", icon: "badge", label: "Attendance and Shifts" },
       { href: "/admin/pay", icon: "request_quote", label: "Pay" },
       { href: "/admin/money", icon: "account_balance", label: "Cash and Bank" },
