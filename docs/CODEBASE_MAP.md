@@ -151,7 +151,7 @@ graph TD
 ### 3.12 Technician application form
 | | |
 |---|---|
-| Route | `/join` → `join/page.tsx`, `join/JoinForm.tsx` (Google sign-in, 5 steps, autosave, Hindi). QR: `public/join-qr.svg` |
+| Route | `/join` → `join/page.tsx`, `join/Welcome.tsx` (hiring page before sign-in: perks, appliances, how to join, questions), `join/JoinForm.tsx` (Google sign-in, 5 steps, autosave, Hindi). QR: `public/join-qr.svg` |
 | Libs | `lib/hiring.ts` (layout, words, `cleanAnswers`; the API repeats the cleaning in `hiring/hiring.form.ts`: change both) |
 | API | `GET /hiring/form`, `GET /hiring/application`, `PUT /hiring/application/steps/:step`, `POST /hiring/application/submit`, `DELETE /hiring/application` |
 | Tests | `lib/hiring.test.ts` |

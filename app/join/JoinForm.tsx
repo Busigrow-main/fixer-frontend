@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import FixxerLogo from "@/app/components/FixxerLogo";
 import GoogleSignInButton from "@/app/components/GoogleSignInButton";
+import Welcome from "@/app/join/Welcome";
 import { useAuth } from "@/app/context/AuthContext";
 import { ApiError, apiFetch } from "@/app/lib/api-client";
 import {
@@ -40,6 +41,9 @@ const LANG_KEY = "fixxer_join_lang";
 /** Wait for a pause in typing before saving. */
 const SAVE_AFTER_MS = 1200;
 
+/** Shown until the admin's own list has loaded. */
+const FIRST_APPLIANCES = ["AC", "Refrigerator", "Washing machine", "Microwave"];
+
 type View = "loading" | "signIn" | "closed" | "form" | "sent" | "failed";
 const codeOf = (error: unknown) =>
   error instanceof ApiError ? (error.payload as { code?: string } | undefined)?.code : undefined;
@@ -54,6 +58,8 @@ export default function JoinForm() {
   const [mine, setMine] = useState<Extract<MyApplication, { sent: false }> | null>(null);
   const [number, setNumber] = useState("");
   const t = (words: Words) => words[lang];
+  // New visitors see the page at once, before the sign-in check is back.
+  const welcome = view === "signIn" || (view === "loading" && !token);
 
   useEffect(() => {
     void Promise.resolve().then(() => {
@@ -100,8 +106,12 @@ export default function JoinForm() {
 
   return (
     <main lang={lang} className="join-shell min-h-dvh bg-surface text-on-surface">
-      <div className="mx-auto flex max-w-[560px] flex-col gap-6 px-5 pb-10 pt-5">
-        <header className="flex items-center justify-between gap-3">
+      <header className={welcome ? "bg-[#FEEFF2]" : undefined}>
+        <div
+          className={`mx-auto flex items-center justify-between gap-3 px-5 pt-5 ${
+            welcome ? "max-w-[1120px] sm:px-8" : "max-w-[560px]"
+          }`}
+        >
           <Link href="/" aria-label="Fixxer home">
             <FixxerLogo className="text-2xl" />
           </Link>
@@ -113,9 +123,39 @@ export default function JoinForm() {
           >
             {lang === "hi" ? "English" : "हिंदी"}
           </button>
-        </header>
+        </div>
+      </header>
 
-        {view === "loading" && (
+      {welcome && (
+        <Welcome lang={lang} appliances={form?.choices.appliances ?? FIRST_APPLIANCES}>
+          <section className="flex flex-col gap-3 rounded-2xl sm:max-w-[360px] bg-white p-5 shadow-[0_12px_32px_-12px_rgba(90,20,35,0.28)]">
+            <h2 className="text-[17px] font-bold leading-snug">{t(WORDS.signIn)}</h2>
+            {phoneLogin && <Note>{t(WORDS.phoneLogin)}</Note>}
+            {inApp && <Note>{t(WORDS.inApp)}</Note>}
+            {/* The height is Google's button, so nothing jumps when it arrives. */}
+            <div className="min-h-11">
+              {view === "signIn" &&
+                (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ? (
+                  <GoogleSignInButton
+                    divider={false}
+                    onCredential={async (idToken) => {
+                      await continueWithGoogle(idToken);
+                      setPhoneLogin(false);
+                    }}
+                  />
+                ) : (
+                  <Note>{t(WORDS.noGoogle)}</Note>
+                ))}
+            </div>
+            <p className="text-[15px] leading-normal text-on-surface-variant">
+              {t(WORDS.applyNote)}
+            </p>
+          </section>
+        </Welcome>
+      )}
+
+      <div className="mx-auto flex max-w-[560px] flex-col gap-6 px-5 pb-10 pt-6 empty:hidden">
+        {view === "loading" && !welcome && (
           <p role="status" className="py-20 text-center text-on-surface-variant">
             {t(WORDS.heading)}…
           </p>
@@ -138,42 +178,6 @@ export default function JoinForm() {
         )}
 
         {view === "closed" && <Heading title={t(WORDS.closedTitle)} intro={t(WORDS.closedText)} />}
-
-        {view === "signIn" && (
-          <>
-            <Heading title={t(WORDS.startTitle)} intro={t(WORDS.startIntro)} />
-            <ul className="flex flex-col gap-3">
-              {WORDS.startPoints.map((point) => (
-                <li key={point.en} className="flex gap-3 text-base leading-normal">
-                  <span
-                    aria-hidden="true"
-                    className="material-symbols-outlined text-[22px] text-green-700"
-                  >
-                    check_circle
-                  </span>
-                  {t(point)}
-                </li>
-              ))}
-            </ul>
-            <section className="flex flex-col gap-4 rounded-2xl border border-zinc-300 bg-white p-5">
-              <h2 className="text-center text-[17px] font-bold">{t(WORDS.signIn)}</h2>
-              {phoneLogin && <Note>{t(WORDS.phoneLogin)}</Note>}
-              {inApp && <Note>{t(WORDS.inApp)}</Note>}
-              {process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ? (
-                <GoogleSignInButton
-                  divider={false}
-                  onCredential={async (idToken) => {
-                    await continueWithGoogle(idToken);
-                    setPhoneLogin(false);
-                  }}
-                />
-              ) : (
-                <Note>{t(WORDS.noGoogle)}</Note>
-              )}
-            </section>
-            <p className="text-[15px] text-on-surface-variant">{t(WORDS.noMoney)}</p>
-          </>
-        )}
 
         {view === "form" && form && mine && token && (
           <Steps

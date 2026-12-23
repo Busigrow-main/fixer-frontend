@@ -276,9 +276,9 @@
     "semantic_hash": "fa6e34ec8a812e950935d8414035e577"
   },
   "app/components/GoogleSignInButton.tsx": {
-    "mtime": 1798026218.2346869,
-    "seen": 1798026889.212918,
-    "ast_hash": "b53ec6c0cf4639c559b364ad6f0193a7",
+    "mtime": 1798027240.2014434,
+    "seen": 1798033882.677621,
+    "ast_hash": "f40e0fd80624e71bdf7b81b45de5e2e9",
     "semantic_hash": ""
   },
   "app/components/Hero.tsx": {
@@ -1254,9 +1254,9 @@
     "semantic_hash": ""
   },
   "docs/CODEBASE_MAP.md": {
-    "mtime": 1798026886.1302247,
-    "seen": 1798026889.213065,
-    "ast_hash": "05a3c3281c944aae79eb58edd33c3e6b",
+    "mtime": 1798033881.1975393,
+    "seen": 1798033882.677763,
+    "ast_hash": "f5d38771b5cedb4c2ee092de04466b22",
     "semantic_hash": ""
   },
   "docs/P1-pricing-warranty-technician-fix-plan.md": {
@@ -1740,9 +1740,9 @@
     "semantic_hash": ""
   },
   "app/join/JoinForm.tsx": {
-    "mtime": 1798026636.5947435,
-    "seen": 1798026889.212985,
-    "ast_hash": "ae5a53562bf5c2636d0f8ff7150f367b",
+    "mtime": 1798027337.167303,
+    "seen": 1798033882.677684,
+    "ast_hash": "775251de85634823d85a5f68a5e99ba2",
     "semantic_hash": ""
   },
   "app/join/page.tsx": {
@@ -1770,15 +1770,21 @@
     "semantic_hash": ""
   },
   "app/lib/hiring.ts": {
-    "mtime": 1798026532.646236,
-    "seen": 1798026889.2130089,
-    "ast_hash": "a5b487ab587f6976547c792f22c5036a",
+    "mtime": 1798027240.2007892,
+    "seen": 1798033882.677709,
+    "ast_hash": "ff1b01c665f6050340650ce5fd10e530",
     "semantic_hash": ""
   },
   "public/join-qr.svg": {
     "mtime": 1798026330.501757,
     "seen": 1798026889.213078,
     "ast_hash": "8324ace67af5d36c732b25af88a685ba",
+    "semantic_hash": ""
+  },
+  "app/join/Welcome.tsx": {
+    "mtime": 1798027337.1671014,
+    "seen": 1798033882.677685,
+    "ast_hash": "4892cdf707c96cc40f6f6ceb62b78a32",
     "semantic_hash": ""
   },
   "package-lock.json": {

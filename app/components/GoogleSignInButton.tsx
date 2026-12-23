@@ -1,7 +1,7 @@
 "use client";
 
 import { GoogleLogin } from "@react-oauth/google";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 type Props = {
   onCredential: (idToken: string) => Promise<void>;
@@ -14,6 +14,11 @@ export default function GoogleSignInButton({ onCredential, disabled, divider = t
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Google draws a fixed width, which is wider than the box on a small phone.
+  const [width, setWidth] = useState(0);
+  const measure = useCallback((box: HTMLDivElement | null) => {
+    if (box) setWidth(Math.min(320, box.clientWidth));
+  }, []);
 
   if (!clientId) {
     return null;
@@ -32,9 +37,10 @@ export default function GoogleSignInButton({ onCredential, disabled, divider = t
       )}
 
       <div
+        ref={measure}
         className={`flex justify-center ${disabled || busy ? "pointer-events-none opacity-50" : ""}`}
       >
-        <GoogleLogin
+        {width > 0 && <GoogleLogin
           onSuccess={(response) => {
             if (!response.credential) {
               setError("Google did not return a sign-in token.");
@@ -56,8 +62,8 @@ export default function GoogleSignInButton({ onCredential, disabled, divider = t
           size="large"
           shape="pill"
           text="continue_with"
-          width={320}
-        />
+          width={width}
+        />}
       </div>
 
       {error && (

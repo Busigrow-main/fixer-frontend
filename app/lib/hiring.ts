@@ -488,19 +488,133 @@ export const isInAppBrowser = (agent: string) => /FBAN|FBAV|FB_IAB|Instagram/i.t
 
 export const WORDS = {
   heading: w("Technician application", "टेक्नीशियन आवेदन"),
-  startTitle: w("Work with Fixxer as a technician", "Fixxer में टेक्नीशियन बनें"),
+  /** The words before and after the Fixxer name. */
+  startTitle: {
+    en: ["Good at repairs? Come work with ", ""],
+    hi: ["मरम्मत का हुनर है? ", " के साथ काम करें"],
+  },
   startIntro: w(
-    "Repair ACs, fridges and washing machines in Patna. The form has 5 short steps.",
-    "पटना में एसी, फ़्रिज और वॉशिंग मशीन ठीक करें। फ़ॉर्म में 5 छोटे कदम हैं।",
+    "We find the customers and plan the visits. You fix ACs, fridges and washing machines across Patna.",
+    "ग्राहक हम ढूँढते हैं और विज़िट हम तय करते हैं। आप पटना में एसी, फ़्रिज और वॉशिंग मशीन ठीक करते हैं।",
   ),
-  startPoints: [
-    w("No CV and no fee to apply", "न CV चाहिए, न कोई फ़ीस"),
-    w("Beginners can apply", "नए लोग भी आवेदन कर सकते हैं"),
-    w(
-      "Your answers are saved as you go. Stop any time and continue later",
-      "आपके जवाब साथ-साथ सेव होते हैं। कभी भी रुकें और बाद में जारी रखें",
-    ),
+  photoAlt: w("A technician in a red shirt and work overalls", "लाल शर्ट और वर्कवियर में एक टेक्नीशियन"),
+  applyNote: w(
+    "5 short steps. Stop any time and continue later.",
+    "5 छोटे कदम। कभी भी रुकें और बाद में जारी रखें।",
+  ),
+  applyNow: w("Apply now", "अभी आवेदन करें"),
+  perksTitle: w("What you get with Fixxer", "Fixxer में आपको क्या मिलता है"),
+  perks: [
+    {
+      icon: "payments",
+      title: w("Pay every month", "हर महीने वेतन"),
+      text: w(
+        "Full-time technicians get a monthly salary. Tell us what you expect in the form.",
+        "फ़ुल-टाइम टेक्नीशियन को मासिक वेतन मिलता है। आप कितना चाहते हैं, फ़ॉर्म में बताएँ।",
+      ),
+    },
+    {
+      icon: "event_available",
+      title: w("Your day is planned", "आपका दिन पहले से तय"),
+      text: w(
+        "Each visit has a customer, an address and a time. You do not have to look for work.",
+        "हर विज़िट का ग्राहक, पता और समय तय होता है। आपको काम ढूँढना नहीं पड़ता।",
+      ),
+    },
+    {
+      icon: "location_on",
+      title: w("Work in and around Patna", "पटना और आसपास काम"),
+      text: w(
+        "You tell us where you live and how far you can travel.",
+        "आप बताते हैं कि कहाँ रहते हैं और कितनी दूर जा सकते हैं।",
+      ),
+    },
+    {
+      icon: "school",
+      title: w("Beginners can apply", "नए लोग भी आवेदन करें"),
+      text: w(
+        "Skill matters more than certificates. You show it in a short practical test.",
+        "सर्टिफ़िकेट से ज़्यादा हुनर ज़रूरी है। आप उसे एक छोटे प्रैक्टिकल टेस्ट में दिखाते हैं।",
+      ),
+    },
+    {
+      icon: "handshake",
+      title: w("Full-time or partner", "फ़ुल-टाइम या पार्टनर"),
+      text: w(
+        "Join our team full-time, or tell us you prefer to work independently.",
+        "हमारी टीम में फ़ुल-टाइम जुड़ें, या बताएँ कि आप स्वतंत्र काम करना चाहते हैं।",
+      ),
+    },
+    {
+      icon: "money_off",
+      title: w("No fee, ever", "कोई फ़ीस नहीं"),
+      text: w(
+        "Fixxer never asks for money to apply or to join.",
+        "Fixxer आवेदन करने या जुड़ने के लिए कभी पैसे नहीं माँगता।",
+      ),
+    },
   ],
+  repairTitle: w("What you will repair", "आप क्या ठीक करेंगे"),
+  repairText: w(
+    "You do not need to know all of them. Choose the ones you have worked on.",
+    "सब कुछ आना ज़रूरी नहीं। जिन पर काम किया है, वही चुनें।",
+  ),
+  repairAlso: w("Also:", "और भी:"),
+  howTitle: w("How to join", "कैसे जुड़ें"),
+  howSteps: [
+    {
+      title: w("Fill the form", "फ़ॉर्म भरें"),
+      text: w("On your phone, in Hindi or English.", "अपने फ़ोन पर, हिंदी या अंग्रेज़ी में।"),
+    },
+    {
+      title: w("Talk to us", "हमसे बात करें"),
+      text: w("We call you about your work.", "हम आपके काम के बारे में कॉल करते हैं।"),
+    },
+    {
+      title: w("Take a skill test", "हुनर का टेस्ट दें"),
+      text: w("A short practical repair test.", "मरम्मत का एक छोटा प्रैक्टिकल टेस्ट।"),
+    },
+    {
+      title: w("Bring your papers", "काग़ज़ लाएँ"),
+      text: w(
+        "Original ID, PAN and bank proof. Then you join.",
+        "असली पहचान पत्र, PAN और बैंक का प्रमाण। फिर आप जुड़ जाते हैं।",
+      ),
+    },
+  ],
+  asksTitle: w("Common questions", "आम सवाल"),
+  asks: [
+    {
+      title: w("Do I need a CV?", "क्या CV चाहिए?"),
+      text: w(
+        "No. The form asks a few simple questions instead.",
+        "नहीं। फ़ॉर्म में बस कुछ आसान सवाल हैं।",
+      ),
+    },
+    {
+      title: w("Do I upload my Aadhaar or PAN?", "क्या Aadhaar या PAN अपलोड करना है?"),
+      text: w(
+        "No. Do not send numbers or photos. We look at the originals in person after the skill test.",
+        "नहीं। कोई नंबर या फ़ोटो न भेजें। टेस्ट के बाद हम असली काग़ज़ सामने देखते हैं।",
+      ),
+    },
+    {
+      title: w("Why do I need Gmail?", "Gmail क्यों चाहिए?"),
+      text: w(
+        "It keeps your answers private and lets you continue on any phone.",
+        "इससे आपके जवाब सुरक्षित रहते हैं और आप किसी भी फ़ोन पर जारी रख सकते हैं।",
+      ),
+    },
+    {
+      title: w("Who sees my details?", "मेरी जानकारी कौन देखता है?"),
+      text: w(
+        "Only the Fixxer hiring team. You can ask us to delete them at any time.",
+        "सिर्फ़ Fixxer की भर्ती टीम। आप कभी भी उसे हटाने को कह सकते हैं।",
+      ),
+    },
+  ],
+  endTitle: w("Ready to start?", "शुरू करने के लिए तैयार?"),
+  callUs: w("Call us", "कॉल करें"),
   signIn: w("Sign in with Gmail to start or continue", "शुरू या जारी रखने के लिए Gmail से साइन इन करें"),
   phoneLogin: w(
     "You are signed in with a mobile number. Sign in with Gmail to apply, so only you can open your details.",
