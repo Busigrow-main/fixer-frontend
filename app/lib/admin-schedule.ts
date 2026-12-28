@@ -193,6 +193,19 @@ export function timelinePlacement(start: Date | string, end: Date | string): {
   return { leftPct, widthPct };
 }
 
+/**
+ * Inverse of timelinePlacement: a 0–1 fraction across the 8 AM–9 PM track → IST "HH:mm".
+ * Snapped to `snap` minutes and clamped so a slot can still start inside the board.
+ * Used when a job is dropped on the dispatcher board to read the time from the drop point.
+ */
+export function trackTimeFromFraction(fraction: number, snap = 15): string {
+  const span = WORKDAY_END_MINUTES - WORKDAY_START_MINUTES;
+  const raw = WORKDAY_START_MINUTES + Math.max(0, Math.min(1, fraction)) * span;
+  const snapped = Math.round(raw / snap) * snap;
+  const minutes = Math.max(WORKDAY_START_MINUTES, Math.min(snapped, WORKDAY_END_MINUTES - snap));
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
 /** Hour labels for the board header: 8, 9, … 21. */
 export const BOARD_HOURS = Array.from(
   { length: (WORKDAY_END_MINUTES - WORKDAY_START_MINUTES) / 60 + 1 },
