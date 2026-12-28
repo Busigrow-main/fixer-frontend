@@ -7,6 +7,7 @@ import {
   parseSlotConflict,
   slotFromInput,
   timelinePlacement,
+  trackTimeFromFraction,
   validateSlotInput,
 } from "./admin-schedule";
 
@@ -82,5 +83,14 @@ describe("admin schedule helpers", () => {
     const p = timelinePlacement(istToIso("2026-11-24", "08:00"), istToIso("2026-11-24", "21:00"));
     expect(p.leftPct).toBe(0);
     expect(p.widthPct).toBe(100);
+  });
+
+  it("reads a drop fraction back to a snapped, clamped board time", () => {
+    expect(trackTimeFromFraction(0)).toBe("08:00");
+    expect(trackTimeFromFraction(0.5)).toBe("14:30"); // midpoint of 8–21
+    expect(trackTimeFromFraction(1)).toBe("20:45"); // clamped so a 15-min slot still fits
+    expect(trackTimeFromFraction(-5)).toBe("08:00"); // out-of-track clamps low
+    expect(trackTimeFromFraction(0.0045)).toBe("08:00"); // snaps to the nearest 15 min
+    expect(trackTimeFromFraction(0.5, 60)).toBe("15:00"); // custom snap to the hour
   });
 });
