@@ -23,9 +23,9 @@ import {
   Loading,
   Notice,
   PageHead,
-  Filter,
   Tabs,
   num,
+  setDragData,
   useTab,
   technicianOptions,
   useActions,
@@ -125,32 +125,146 @@ export default function PayPage() {
 }
 
 function Requests() {
-  const [status, setStatus] = useState("OPEN");
-  const load = useLoad<PayRequest[]>(`admin/pay/requests${status ? `?status=${status}` : ""}`);
+  const load = useLoad<PayRequest[]>("admin/pay/requests");
   const technicians = useTechnicians();
   const { ask, send, ui } = useActions(load.reload);
   const [month, setMonth] = useState<{
     proposed: { technicianId: string; amount: number }[];
     skipped: { technicianId: string; reason: string }[];
   } | null>(null);
+  const [drag, setDrag] = useState<PayRequest | null>(null);
+  const [over, setOver] = useState<"APPROVED" | "REJECTED" | null>(null);
   const nameOf = (id: string) => technicians.find((t) => t._id === id)?.name ?? shortId(id);
   const thisMonth = istDay().slice(0, 7);
   const lastMonth = addDays(`${thisMonth}-01`, -1).slice(0, 7);
+
+  const setAmount = (r: PayRequest, note?: string) =>
+    ask({
+      title: "Set the amount",
+      note: note ?? "The person who sets the amount cannot approve it.",
+      fields: [
+        {
+          name: "amount",
+          label: "Amount (₹)",
+          type: "number",
+          step: "0.01",
+          min: -100000,
+          max: 100000,
+          initial: r.amount == null ? "" : String(r.amount),
+        },
+      ],
+      confirm: "Save amount",
+      submit: (v) =>
+        send("PUT", `admin/pay/requests/${r._id}/amount`, { amount: Number(v.amount) }),
+    });
+  const approveReq = (r: PayRequest) =>
+    r.amount == null
+      ? setAmount(r, "Set an amount before this can be approved, then drag it across again.")
+      : ask(
+          decide(
+            `Pay ${fromRupees(r.amount)} to ${refName(r.technicianId)}?`,
+            `admin/pay/requests/${r._id}/decide`,
+            true,
+            send,
+          ),
+        );
+  const rejectReq = (r: PayRequest) =>
+    ask(decide("Reject this request?", `admin/pay/requests/${r._id}/decide`, false, send));
+
+  const all = load.data ?? [];
+  const byStatus = (s: string) => all.filter((r) => r.status === s);
+  const dropTo = (target: "APPROVED" | "REJECTED") => {
+    setOver(null);
+    const r = drag;
+    setDrag(null);
+    if (!r || r.status !== "OPEN") return;
+    if (target === "APPROVED") approveReq(r);
+    else rejectReq(r);
+  };
+
+  const card = (r: PayRequest) => (
+    <div
+      key={r._id}
+      className={`erp-card${r.status === "OPEN" ? " erp-card-draggable" : ""}${drag?._id === r._id ? " erp-card-dragging" : ""}`}
+      draggable={r.status === "OPEN"}
+      onDragStart={r.status === "OPEN" ? (e) => (setDragData(e, { _id: r._id }), setDrag(r)) : undefined}
+      onDragEnd={() => {
+        setDrag(null);
+        setOver(null);
+      }}
+    >
+      <div className="erp-card-head">
+        <strong>{refName(r.technicianId)}</strong>
+        <span className="erp-card-amount">{r.amount == null ? "Amount not set" : fromRupees(r.amount)}</span>
+      </div>
+      <div className="erp-card-body">{r.reason}</div>
+      {r.earningId && (
+        <div className="erp-dim">
+          About: {r.earningId.description?.replace(/ for [0-9a-f]{24}$/, "") || words(r.earningId.type)}{" "}
+          {fromRupees(r.earningId.amount)}
+        </div>
+      )}
+      {r.bookingId && (
+        <Link href={`/admin/bookings/${r.bookingId}`} className="erp-dim">
+          {shortId(r.bookingId)}
+        </Link>
+      )}
+      <div className="erp-card-foot">
+        <span className="erp-dim">{when(r.createdAt)}</span>
+        {r.status === "OPEN" ? (
+          <div className="erp-row">
+            <Act onClick={() => setAmount(r)}>{r.amount == null ? "Set amount" : "Change amount"}</Act>
+            {r.amount != null && (
+              <Act main onClick={() => approveReq(r)}>
+                Approve
+              </Act>
+            )}
+            <Act onClick={() => rejectReq(r)}>Reject</Act>
+          </div>
+        ) : (
+          r.decisionNote && <span className="erp-dim">{r.decisionNote}</span>
+        )}
+      </div>
+    </div>
+  );
+
+  const dropCol = (target: "APPROVED" | "REJECTED", title: string) => (
+    <section
+      className={`erp-kanban-col${over === target ? " erp-kanban-col-over" : ""}${drag ? " erp-kanban-col-armed" : ""}`}
+      onDragOver={(e) => {
+        if (!drag) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        setOver(target);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null);
+      }}
+      onDrop={() => dropTo(target)}
+    >
+      <header className="erp-kanban-head">
+        <h3>{title}</h3>
+        <span className="erp-kanban-count">{byStatus(target).length}</span>
+      </header>
+      {drag && <div className="erp-kanban-hint">Drop to {target === "APPROVED" ? "approve" : "reject"}</div>}
+      <div className="erp-kanban-cards">
+        {byStatus(target).length === 0 ? (
+          <p className="erp-dim">None.</p>
+        ) : (
+          byStatus(target).map(card)
+        )}
+      </div>
+    </section>
+  );
+
   return (
     <>
       {ui}
       <div className="erp-row erp-between">
-        <Filter
-          label="Requests to show"
-          value={status}
-          onChange={setStatus}
-          options={[
-            { value: "OPEN", label: "To decide" },
-            { value: "APPROVED", label: "Approved" },
-            { value: "REJECTED", label: "Rejected" },
-            { value: "", label: "All" },
-          ]}
-        />
+        <p className="erp-dim">
+          Drag a request from <strong>To decide</strong> onto Approved or Rejected. Approving needs an
+          amount and a second person.
+        </p>
         <div className="erp-row">
           <Act
             onClick={() =>
@@ -213,98 +327,25 @@ function Requests() {
           ))}
         </div>
       )}
-      <DataTable
-        load={load}
-        empty={status === "OPEN" ? "Nothing waiting for a decision." : "No requests here."}
-        head={["Asked", "Technician", num("Amount"), "Reason", "Status", ""]}
-        rows={load.data?.map((r) => ({
-          key: r._id,
-          cells: [
-            when(r.createdAt),
-            <strong key="who">{refName(r.technicianId)}</strong>,
-            <strong key="amount">{r.amount == null ? "Not set" : fromRupees(r.amount)}</strong>,
-            <div key="reason">
-              {r.reason}
-              {r.earningId && (
-                <div className="erp-dim">
-                  About:{" "}
-                  {r.earningId.description?.replace(/ for [0-9a-f]{24}$/, "") ||
-                    words(r.earningId.type)}{" "}
-                  {fromRupees(r.earningId.amount)}
-                </div>
-              )}
-              {r.bookingId && (
-                <Link href={`/admin/bookings/${r.bookingId}`}>{shortId(r.bookingId)}</Link>
-              )}
-            </div>,
-            <div key="status">
-              <Badge code={r.status} />
-              {r.decisionNote && <div className="erp-dim">{r.decisionNote}</div>}
-            </div>,
-            r.status === "OPEN" && (
-              <div className="erp-row" key="actions">
-                <Act
-                  onClick={() =>
-                    ask({
-                      title: "Set the amount",
-                      note: "The person who sets the amount cannot approve it.",
-                      fields: [
-                        {
-                          name: "amount",
-                          label: "Amount (₹)",
-                          type: "number",
-                          step: "0.01",
-                          min: -100000,
-                          max: 100000,
-                          initial: r.amount == null ? "" : String(r.amount),
-                        },
-                      ],
-                      confirm: "Save amount",
-                      submit: (v) =>
-                        send("PUT", `admin/pay/requests/${r._id}/amount`, {
-                          amount: Number(v.amount),
-                        }),
-                    })
-                  }
-                >
-                  {r.amount == null ? "Set amount" : "Change amount"}
-                </Act>
-                {r.amount != null && (
-                  <Act
-                    main
-                    onClick={() =>
-                      ask(
-                        decide(
-                          `Pay ${fromRupees(r.amount)} to ${refName(r.technicianId)}?`,
-                          `admin/pay/requests/${r._id}/decide`,
-                          true,
-                          send,
-                        ),
-                      )
-                    }
-                  >
-                    Approve
-                  </Act>
-                )}
-                <Act
-                  onClick={() =>
-                    ask(
-                      decide(
-                        "Reject this request?",
-                        `admin/pay/requests/${r._id}/decide`,
-                        false,
-                        send,
-                      ),
-                    )
-                  }
-                >
-                  Reject
-                </Act>
-              </div>
-            ),
-          ],
-        }))}
-      />
+      <div className="erp-kanban">
+        <section className="erp-kanban-col">
+          <header className="erp-kanban-head">
+            <h3>To decide</h3>
+            <span className="erp-kanban-count">{byStatus("OPEN").length}</span>
+          </header>
+          <div className="erp-kanban-cards">
+            {load.loading && !load.data ? (
+              <Loading />
+            ) : byStatus("OPEN").length === 0 ? (
+              <p className="erp-dim">Nothing waiting for a decision.</p>
+            ) : (
+              byStatus("OPEN").map(card)
+            )}
+          </div>
+        </section>
+        {dropCol("APPROVED", "Approved")}
+        {dropCol("REJECTED", "Rejected")}
+      </div>
     </>
   );
 }
