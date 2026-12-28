@@ -2280,7 +2280,8 @@ html[data-admin-theme="dark"] {
 }
 .erp-kanban-cards { display: grid; gap: 10px; }
 .erp-card {
-  background: var(--admin-card, #fff);
+  background: var(--admin-surface, #fff);
+  color: var(--admin-text, #15181d);
   border: 1px solid var(--admin-border, rgba(127, 127, 127, 0.2));
   border-radius: 10px;
   padding: 10px 12px;
@@ -2314,7 +2315,8 @@ html[data-admin-theme="dark"] {
 .erp-reconcile-pane > h3 { font-size: 14px; font-weight: 700; margin: 0 0 10px; }
 .erp-reconcile-list { display: grid; gap: 10px; }
 .erp-line {
-  background: var(--admin-card, #fff);
+  background: var(--admin-surface, #fff);
+  color: var(--admin-text, #15181d);
   border: 1px solid var(--admin-border, rgba(127, 127, 127, 0.2));
   border-radius: 10px;
   padding: 10px 12px;
