@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { DragEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/app/context/AuthContext";
 import {
@@ -25,6 +26,7 @@ import {
   PageHead,
   Tabs,
   num,
+  readDragData,
   setDragData,
   useTab,
   technicianOptions,
@@ -173,10 +175,12 @@ function Requests() {
 
   const all = load.data ?? [];
   const byStatus = (s: string) => all.filter((r) => r.status === s);
-  const dropTo = (target: "APPROVED" | "REJECTED") => {
+  const dropTo = (e: DragEvent, target: "APPROVED" | "REJECTED") => {
+    e.preventDefault();
     setOver(null);
-    const r = drag;
     setDrag(null);
+    const picked = readDragData<{ _id: string }>(e);
+    const r = all.find((x) => x._id === picked?._id);
     if (!r || r.status !== "OPEN") return;
     if (target === "APPROVED") approveReq(r);
     else rejectReq(r);
@@ -240,7 +244,7 @@ function Requests() {
       onDragLeave={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null);
       }}
-      onDrop={() => dropTo(target)}
+      onDrop={(e) => dropTo(e, target)}
     >
       <header className="erp-kanban-head">
         <h3>{title}</h3>
