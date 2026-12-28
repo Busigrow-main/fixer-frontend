@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { DragEvent, FormEvent, ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useAuth } from "@/app/context/AuthContext";
@@ -573,6 +573,22 @@ export function IconAct({
       <Icon name={icon} />
     </button>
   );
+}
+
+/** Shared drag-and-drop payload helpers for the ERP boards (kanban, reconciliation). */
+const DND_MIME = "application/fixxer-erp";
+export function setDragData(e: DragEvent, data: unknown) {
+  e.dataTransfer.setData(DND_MIME, JSON.stringify(data));
+  e.dataTransfer.effectAllowed = "move";
+}
+export function readDragData<T>(e: DragEvent): T | null {
+  const raw = e.dataTransfer.getData(DND_MIME);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
 }
 
 export type Technician = {
