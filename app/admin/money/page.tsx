@@ -284,7 +284,10 @@ function Bank() {
         bad: true,
       });
     if (c.amount > Math.abs(remaining(line)))
-      return setNotice({ text: "That payment is larger than what is left on the line.", bad: true });
+      return setNotice({
+        text: "That payment is larger than what is left on the line.",
+        bad: true,
+      });
     void run(
       () => send("PUT", `admin/bank-lines/${line._id}/match`, { kind: c.kind, id: c.id }),
       "Matched.",
@@ -392,7 +395,8 @@ function Bank() {
                       {dayTime(line.valueDate)} · {line.account}
                     </div>
                     <div>
-                      {line.narration || "—"} {line.ref && <span className="erp-dim">{line.ref}</span>}
+                      {line.narration || "—"}{" "}
+                      {line.ref && <span className="erp-dim">{line.ref}</span>}
                     </div>
                     {line.status === "PARTIAL" && (
                       <div className="erp-dim">{fromPaise(left)} left to match</div>

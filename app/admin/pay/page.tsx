@@ -191,7 +191,9 @@ function Requests() {
       key={r._id}
       className={`erp-card${r.status === "OPEN" ? " erp-card-draggable" : ""}${drag?._id === r._id ? " erp-card-dragging" : ""}`}
       draggable={r.status === "OPEN"}
-      onDragStart={r.status === "OPEN" ? (e) => (setDragData(e, { _id: r._id }), setDrag(r)) : undefined}
+      onDragStart={
+        r.status === "OPEN" ? (e) => (setDragData(e, { _id: r._id }), setDrag(r)) : undefined
+      }
       onDragEnd={() => {
         setDrag(null);
         setOver(null);
@@ -199,12 +201,15 @@ function Requests() {
     >
       <div className="erp-card-head">
         <strong>{refName(r.technicianId)}</strong>
-        <span className="erp-card-amount">{r.amount == null ? "Amount not set" : fromRupees(r.amount)}</span>
+        <span className="erp-card-amount">
+          {r.amount == null ? "Amount not set" : fromRupees(r.amount)}
+        </span>
       </div>
       <div className="erp-card-body">{r.reason}</div>
       {r.earningId && (
         <div className="erp-dim">
-          About: {r.earningId.description?.replace(/ for [0-9a-f]{24}$/, "") || words(r.earningId.type)}{" "}
+          About:{" "}
+          {r.earningId.description?.replace(/ for [0-9a-f]{24}$/, "") || words(r.earningId.type)}{" "}
           {fromRupees(r.earningId.amount)}
         </div>
       )}
@@ -217,7 +222,9 @@ function Requests() {
         <span className="erp-dim">{when(r.createdAt)}</span>
         {r.status === "OPEN" ? (
           <div className="erp-row">
-            <Act onClick={() => setAmount(r)}>{r.amount == null ? "Set amount" : "Change amount"}</Act>
+            <Act onClick={() => setAmount(r)}>
+              {r.amount == null ? "Set amount" : "Change amount"}
+            </Act>
             {r.amount != null && (
               <Act main onClick={() => approveReq(r)}>
                 Approve
@@ -250,7 +257,11 @@ function Requests() {
         <h3>{title}</h3>
         <span className="erp-kanban-count">{byStatus(target).length}</span>
       </header>
-      {drag && <div className="erp-kanban-hint">Drop to {target === "APPROVED" ? "approve" : "reject"}</div>}
+      {drag && (
+        <div className="erp-kanban-hint">
+          Drop to {target === "APPROVED" ? "approve" : "reject"}
+        </div>
+      )}
       <div className="erp-kanban-cards">
         {byStatus(target).length === 0 ? (
           <p className="erp-dim">None.</p>
@@ -266,8 +277,8 @@ function Requests() {
       {ui}
       <div className="erp-row erp-between">
         <p className="erp-dim">
-          Drag a request from <strong>To decide</strong> onto Approved or Rejected. Approving needs an
-          amount and a second person.
+          Drag a request from <strong>To decide</strong> onto Approved or Rejected. Approving needs
+          an amount and a second person.
         </p>
         <div className="erp-row">
           <Act

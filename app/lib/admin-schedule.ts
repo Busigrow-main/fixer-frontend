@@ -99,7 +99,9 @@ export function isOutsideWorkingHours(input: {
   durationMinutes: number | string;
 }): boolean {
   const start = timeToMinutes(input.start);
-  return start < WORKDAY_START_MINUTES || start + Number(input.durationMinutes) > WORKDAY_END_MINUTES;
+  return (
+    start < WORKDAY_START_MINUTES || start + Number(input.durationMinutes) > WORKDAY_END_MINUTES
+  );
 }
 
 export function slotFromInput(input: {
@@ -133,11 +135,7 @@ export function parseSlotConflict(status: number, data: unknown): SlotConflict |
       ? (body.message as Record<string, unknown>)
       : null;
   const candidate =
-    body.code === "SLOT_CONFLICT"
-      ? body
-      : nested?.code === "SLOT_CONFLICT"
-        ? nested
-        : null;
+    body.code === "SLOT_CONFLICT" ? body : nested?.code === "SLOT_CONFLICT" ? nested : null;
   if (!candidate) return null;
   const conflicts = Array.isArray(candidate.conflicts)
     ? candidate.conflicts.flatMap((item) => {
@@ -171,14 +169,16 @@ export function parseSlotConflict(status: number, data: unknown): SlotConflict |
     conflicts,
     technicianUnavailable: !!candidate.technicianUnavailable,
     outsideWorkingHours: !!candidate.outsideWorkingHours,
-    nextFreeStart:
-      typeof candidate.nextFreeStart === "string" ? candidate.nextFreeStart : null,
+    nextFreeStart: typeof candidate.nextFreeStart === "string" ? candidate.nextFreeStart : null,
     freeTechnicians,
   };
 }
 
 /** Horizontal placement (in % of the 8 AM–9 PM board) for a slot block. */
-export function timelinePlacement(start: Date | string, end: Date | string): {
+export function timelinePlacement(
+  start: Date | string,
+  end: Date | string,
+): {
   leftPct: number;
   widthPct: number;
 } {

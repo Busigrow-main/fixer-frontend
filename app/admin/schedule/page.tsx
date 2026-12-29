@@ -219,8 +219,7 @@ export default function AdminSchedulePage() {
     const job: DragJob = JSON.parse(raw);
     const start = dropTime(e, job.grabOffset);
     const booking =
-      tech.bookings.find((b) => b._id === job.id) ??
-      data?.unassigned.find((b) => b._id === job.id);
+      tech.bookings.find((b) => b._id === job.id) ?? data?.unassigned.find((b) => b._id === job.id);
     if (!booking) return;
     const duration = job.durationMinutes ? String(job.durationMinutes) : undefined;
     // Same technician → re-time; new technician or fresh job → (re)assign to this row.
@@ -685,10 +684,10 @@ export default function AdminSchedulePage() {
             ))}
           </div>
           <p style={{ fontSize: 12, color: "var(--admin-text-dim)", marginTop: 12 }}>
-            8 AM – 9 PM IST. Drag a job sideways to re-time it, onto another technician to
-            reassign, or onto the Unassigned panel to take it off the board. Click a job to start,
-            extend or complete it. Red outline: an overrun would push it past 9 PM. Dashed: waiting
-            for parts (doesn&apos;t push later jobs).
+            8 AM – 9 PM IST. Drag a job sideways to re-time it, onto another technician to reassign,
+            or onto the Unassigned panel to take it off the board. Click a job to start, extend or
+            complete it. Red outline: an overrun would push it past 9 PM. Dashed: waiting for parts
+            (doesn&apos;t push later jobs).
           </p>
         </div>
 

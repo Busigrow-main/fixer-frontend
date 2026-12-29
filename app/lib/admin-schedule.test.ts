@@ -28,24 +28,42 @@ describe("admin schedule helpers", () => {
 
   it("requires a duration; working hours are only a warning", () => {
     const now = new Date(istToIso("2026-11-24", "06:00"));
-    expect(validateSlotInput({ date: "2026-11-24", start: "12:00", durationMinutes: "" }, { now })).toMatch(/how long/);
-    expect(validateSlotInput({ date: "2026-11-24", start: "07:30", durationMinutes: 60 }, { now })).toBeNull();
+    expect(
+      validateSlotInput({ date: "2026-11-24", start: "12:00", durationMinutes: "" }, { now }),
+    ).toMatch(/how long/);
+    expect(
+      validateSlotInput({ date: "2026-11-24", start: "07:30", durationMinutes: 60 }, { now }),
+    ).toBeNull();
     expect(isOutsideWorkingHours({ start: "07:30", durationMinutes: 60 })).toBe(true);
     expect(isOutsideWorkingHours({ start: "20:00", durationMinutes: 90 })).toBe(true);
     expect(isOutsideWorkingHours({ start: "19:00", durationMinutes: 120 })).toBe(false);
-    expect(validateSlotInput({ date: "2026-11-24", start: "23:00", durationMinutes: 120 }, { now })).toMatch(/same day/);
+    expect(
+      validateSlotInput({ date: "2026-11-24", start: "23:00", durationMinutes: 120 }, { now }),
+    ).toMatch(/same day/);
   });
 
   it("blocks past times, with a 15-minute grace; running jobs check only the end", () => {
     const now = new Date(istToIso("2026-11-24", "12:00"));
-    expect(validateSlotInput({ date: "2026-11-24", start: "11:50", durationMinutes: 60 }, { now })).toBeNull();
-    expect(validateSlotInput({ date: "2026-11-24", start: "11:30", durationMinutes: 60 }, { now })).toMatch(/already passed/);
-    expect(validateSlotInput({ date: "2026-11-23", start: "12:00", durationMinutes: 60 }, { now })).toMatch(/already passed/);
     expect(
-      validateSlotInput({ date: "2026-11-24", start: "09:00", durationMinutes: 240 }, { now, runningJob: true }),
+      validateSlotInput({ date: "2026-11-24", start: "11:50", durationMinutes: 60 }, { now }),
     ).toBeNull();
     expect(
-      validateSlotInput({ date: "2026-11-24", start: "09:00", durationMinutes: 120 }, { now, runningJob: true }),
+      validateSlotInput({ date: "2026-11-24", start: "11:30", durationMinutes: 60 }, { now }),
+    ).toMatch(/already passed/);
+    expect(
+      validateSlotInput({ date: "2026-11-23", start: "12:00", durationMinutes: 60 }, { now }),
+    ).toMatch(/already passed/);
+    expect(
+      validateSlotInput(
+        { date: "2026-11-24", start: "09:00", durationMinutes: 240 },
+        { now, runningJob: true },
+      ),
+    ).toBeNull();
+    expect(
+      validateSlotInput(
+        { date: "2026-11-24", start: "09:00", durationMinutes: 120 },
+        { now, runningJob: true },
+      ),
     ).toMatch(/end time has already passed/);
   });
 
