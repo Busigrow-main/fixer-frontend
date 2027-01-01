@@ -291,8 +291,7 @@ function SettingsForm({
           <section className="erp-panel">
             <h3>Questions</h3>
             <p className="erp-dim">
-              Name, mobile, date of birth, address, appliances, experience, education and consent
-              are always asked.
+              Name, mobile, address, appliances, experience and education are always asked.
             </p>
             {Object.entries(QUESTION_LABELS).map(([name, label]) => (
               <label key={name} className="erp-row erp-between">

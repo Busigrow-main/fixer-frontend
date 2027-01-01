@@ -137,7 +137,10 @@ function Applicant({ person, reload }: { person: ApplicationDetail; reload: () =
           <Facts
             title="Personal details"
             items={[
-              ["Age", `${age(String(about.dob), istDay(new Date()))} years`],
+              [
+                "Age",
+                about.dob ? `${age(String(about.dob), istDay(new Date()))} years` : "Not given",
+              ],
               [
                 "Address",
                 [address.house, address.area, address.city, address.state, address.pincode].join(

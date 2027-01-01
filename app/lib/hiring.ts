@@ -7,7 +7,7 @@ export const STEPS = ["about", "address", "skills", "experience", "work"] as con
 export type Step = (typeof STEPS)[number];
 export type Answer = string | boolean | string[];
 export type Answers = Record<string, Answer>;
-export type Problem = "REQUIRED" | "INVALID" | "UNDER_18";
+export type Problem = "REQUIRED" | "INVALID";
 export type Problems = Partial<Record<Step, Record<string, Problem>>>;
 export type Level = "REQUIRED" | "OPTIONAL" | "HIDDEN";
 
@@ -69,25 +69,12 @@ export const FORM: Record<Step, { title: Words; intro: Words; fields: FieldSpec[
         label: w("This number is on WhatsApp", "यह नंबर WhatsApp पर है"),
       },
       {
-        name: "dob",
-        kind: "date",
-        label: w("Date of birth", "जन्म तिथि"),
-        hint: w("You must be 18 or older.", "आपकी उम्र 18 साल या उससे ज़्यादा होनी चाहिए।"),
-        autoComplete: "bday",
-      },
-      {
         name: "email",
         kind: "email",
         label: w("Email", "ईमेल"),
         question: "email",
         max: 120,
         autoComplete: "email",
-      },
-      {
-        name: "languages",
-        kind: "many",
-        label: w("Languages you speak with customers", "ग्राहकों से किन भाषाओं में बात करते हैं"),
-        question: "languages",
       },
     ],
   },
@@ -114,7 +101,6 @@ export const FORM: Record<Step, { title: Words; intro: Words; fields: FieldSpec[
         kind: "digits",
         label: w("Pincode", "पिनकोड"),
         max: 6,
-        half: true,
         autoComplete: "postal-code",
       },
       {
@@ -125,7 +111,7 @@ export const FORM: Record<Step, { title: Words; intro: Words; fields: FieldSpec[
         half: true,
         autoComplete: "address-level2",
       },
-      { name: "state", kind: "select", label: w("State", "राज्य") },
+      { name: "state", kind: "select", label: w("State", "राज्य"), half: true },
       {
         name: "travel",
         kind: "select",
@@ -258,55 +244,12 @@ export const FORM: Record<Step, { title: Words; intro: Words; fields: FieldSpec[
     intro: w("Last step.", "आखिरी कदम।"),
     fields: [
       {
-        name: "joinAs",
-        kind: "radio",
-        label: w("How do you want to work?", "आप कैसे काम करना चाहते हैं?"),
-      },
-      {
-        name: "startWhen",
-        kind: "select",
-        label: w("When can you start?", "कब से शुरू कर सकते हैं?"),
-        half: true,
-      },
-      {
-        name: "expectedPay",
-        kind: "digits",
-        label: w("Expected monthly pay (₹)", "हर महीने कितनी तनख्वाह चाहिए (₹)"),
-        question: "expectedPay",
-        max: 7,
-        half: true,
-      },
-      {
-        name: "tools",
-        kind: "many",
-        label: w("Tools you own", "आपके अपने औज़ार"),
-        question: "tools",
-      },
-      {
         name: "has",
         kind: "many",
         label: w("Other things you have", "आपके पास और क्या है"),
         hint: w(
           "Only tick them. Do not send any numbers or photos now.",
           "सिर्फ़ टिक करें। अभी कोई नंबर या फ़ोटो न भेजें।",
-        ),
-      },
-      {
-        name: "heardFrom",
-        kind: "select",
-        label: w("How did you hear about us?", "हमारे बारे में कैसे पता चला?"),
-        question: "heardFrom",
-      },
-      {
-        name: "consent",
-        kind: "tick",
-        label: w(
-          "Fixxer may use these details to consider me for work and call or WhatsApp me about it.",
-          "Fixxer मुझे काम देने पर विचार करने के लिए ये जानकारी इस्तेमाल कर सकता है और मुझे कॉल या WhatsApp कर सकता है।",
-        ),
-        hint: w(
-          "Only the Fixxer hiring team sees them. You can ask us to delete them at any time.",
-          "इसे सिर्फ़ Fixxer की भर्ती टीम देखती है। आप कभी भी इसे हटाने को कह सकते हैं।",
         ),
       },
     ],
@@ -354,13 +297,9 @@ const HINDI: Record<string, string> = {
   "3 to 5 years": "3 से 5 साल",
   "5 to 10 years": "5 से 10 साल",
   "More than 10 years": "10 साल से ज़्यादा",
-  "Below Class 8": "आठवीं से कम",
-  "Class 8 pass": "आठवीं पास",
-  "Class 10 pass": "दसवीं पास",
-  "Class 12 pass": "बारहवीं पास",
+  "Below Matric": "मैट्रिक से कम",
   ITI: "ITI",
   Diploma: "डिप्लोमा",
-  Degree: "डिग्री",
   "ITI: refrigeration and AC": "ITI: रेफ़्रिजरेशन और एसी",
   "ITI: electrician": "ITI: इलेक्ट्रीशियन",
   "Government skill certificate": "सरकारी कौशल सर्टिफ़िकेट",
@@ -403,15 +342,9 @@ const INVALID: Record<string, Words> = {
   referencePhone: w("Enter a 10-digit mobile number", "10 अंकों का मोबाइल नंबर लिखें"),
   pincode: w("Enter a 6-digit pincode", "6 अंकों का पिनकोड लिखें"),
   email: w("Enter a full email, like name@gmail.com", "पूरा ईमेल लिखें, जैसे name@gmail.com"),
-  dob: w("Check the date of birth", "जन्म तिथि जाँच लें"),
-  expectedPay: w("Enter the amount in numbers, like 18000", "रकम अंकों में लिखें, जैसे 18000"),
 };
 export function problemText(field: FieldSpec, problem: Problem, lang: Lang): string {
-  if (problem === "UNDER_18")
-    return w("You must be 18 or older to apply", "आवेदन के लिए उम्र 18 साल या ज़्यादा होनी चाहिए")[lang];
   if (problem === "INVALID" && INVALID[field.name]) return INVALID[field.name][lang];
-  if (field.name === "consent")
-    return w("Tick this box to send your application", "आवेदन भेजने के लिए इस पर टिक करें")[lang];
   if (field.kind === "many") return w("Tick at least one", "कम से कम एक पर टिक करें")[lang];
   if (field.kind === "select" || field.kind === "radio") return w("Choose one", "एक चुनें")[lang];
   return w("Please fill this in", "कृपया इसे भरें")[lang];
@@ -441,7 +374,6 @@ const FORMATS: Record<string, (value: string) => string> = {
   phone: (value) => digits(value).replace(/^(?:91|0)(?=\d{10}$)/, ""),
   referencePhone: (value) => FORMATS.phone(value),
   pincode: digits,
-  expectedPay: digits,
 };
 
 /** One way of writing each answer. The API repeats this (src/hiring/hiring.form.ts). */
