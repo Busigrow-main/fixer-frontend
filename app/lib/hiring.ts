@@ -415,9 +415,6 @@ export const isOptional = (field: FieldSpec, form: HiringForm) =>
     ? !!field.extra || form.questions[field.question] !== "REQUIRED"
     : field.kind === "many" && field.name !== "appliances";
 
-/** Google refuses to sign people in inside these apps' own browsers. */
-export const isInAppBrowser = (agent: string) => /FBAN|FBAV|FB_IAB|Instagram/i.test(agent);
-
 export const WORDS = {
   heading: w("Technician application", "टेक्नीशियन आवेदन"),
   /** The words before and after the Fixxer name. */
@@ -435,6 +432,9 @@ export const WORDS = {
     "5 छोटे कदम। कभी भी रुकें और बाद में जारी रखें।",
   ),
   applyNow: w("Apply now", "अभी आवेदन करें"),
+  startTitlePlain: w("Apply to join Fixxer", "Fixxer से जुड़ने के लिए आवेदन करें"),
+  continueTitle: w("Continue your application", "अपना आवेदन जारी रखें"),
+  continueApply: w("Continue", "जारी रखें"),
   perksTitle: w("What you get with Fixxer", "Fixxer में आपको क्या मिलता है"),
   perks: [
     {

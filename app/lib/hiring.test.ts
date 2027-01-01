@@ -5,7 +5,6 @@ import {
   WORDS,
   choiceText,
   cleanAnswers,
-  isInAppBrowser,
   isOptional,
   problemText,
   shownFields,
@@ -74,14 +73,6 @@ describe("technician application form", () => {
     expect(choiceText("AC", "en")).toBe("AC");
     expect(choiceText("Air cooler", "hi")).toBe("Air cooler");
     expect(stepOf(2, "en")).toBe("Step 2 of 5");
-  });
-
-  it("spots app browsers where Google sign-in fails", () => {
-    expect(isInAppBrowser("Mozilla/5.0 (Linux; Android 14) [FBAN/FB4A;FBAV/450.0]")).toBe(true);
-    expect(isInAppBrowser("Mozilla/5.0 (iPhone) Instagram 300.0")).toBe(true);
-    expect(isInAppBrowser("Mozilla/5.0 (Linux; Android 14) Chrome/140.0 Mobile Safari")).toBe(
-      false,
-    );
   });
 
   it.each([
