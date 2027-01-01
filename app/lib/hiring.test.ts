@@ -5,7 +5,6 @@ import {
   WORDS,
   choiceText,
   cleanAnswers,
-  isInAppBrowser,
   isOptional,
   problemText,
   shownFields,
@@ -64,10 +63,8 @@ describe("technician application form", () => {
 
   it("explains each problem in the chosen language", () => {
     expect(problemText(field("phone"), "INVALID", "en")).toBe("Enter a 10-digit mobile number");
-    expect(problemText(field("dob"), "UNDER_18", "en")).toMatch(/18 or older/);
     expect(problemText(field("appliances"), "REQUIRED", "en")).toBe("Tick at least one");
     expect(problemText(field("state"), "REQUIRED", "en")).toBe("Choose one");
-    expect(problemText(field("consent"), "REQUIRED", "en")).toMatch(/Tick this box/);
     expect(problemText(field("city"), "REQUIRED", "hi")).toBe("कृपया इसे भरें");
   });
 
@@ -76,14 +73,6 @@ describe("technician application form", () => {
     expect(choiceText("AC", "en")).toBe("AC");
     expect(choiceText("Air cooler", "hi")).toBe("Air cooler");
     expect(stepOf(2, "en")).toBe("Step 2 of 5");
-  });
-
-  it("spots app browsers where Google sign-in fails", () => {
-    expect(isInAppBrowser("Mozilla/5.0 (Linux; Android 14) [FBAN/FB4A;FBAV/450.0]")).toBe(true);
-    expect(isInAppBrowser("Mozilla/5.0 (iPhone) Instagram 300.0")).toBe(true);
-    expect(isInAppBrowser("Mozilla/5.0 (Linux; Android 14) Chrome/140.0 Mobile Safari")).toBe(
-      false,
-    );
   });
 
   it.each([
@@ -99,7 +88,6 @@ describe("technician application form", () => {
     ["house", " 12,\n Station   Road ", "12, Station Road"],
     ["summary", "Split AC \n\n\n\n gas  leak", "Split AC\n\ngas leak"],
     ["summary", "<b>AC</b> work", "AC work"],
-    ["expectedPay", "₹ 18,000", "18000"],
   ])("formats %s %j as %j before sending", (name, typed, saved) => {
     expect(tidy(name, typed)).toBe(saved);
     expect(tidy(name, saved)).toBe(saved);
@@ -107,7 +95,7 @@ describe("technician application form", () => {
 
   it("cleans a whole step and leaves ticks alone", () => {
     expect(
-      cleanAnswers({ fullName: "ASHA", whatsapp: true, languages: ["Hindi", "Hindi"] }),
-    ).toEqual({ fullName: "Asha", whatsapp: true, languages: ["Hindi"] });
+      cleanAnswers({ fullName: "ASHA", whatsapp: true, has: ["Smartphone", "Smartphone"] }),
+    ).toEqual({ fullName: "Asha", whatsapp: true, has: ["Smartphone"] });
   });
 });

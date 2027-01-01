@@ -4,9 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import FixxerLogo from "@/app/components/FixxerLogo";
-import GoogleSignInButton from "@/app/components/GoogleSignInButton";
 import Welcome from "@/app/join/Welcome";
-import { useAuth } from "@/app/context/AuthContext";
 import { ApiError, apiFetch } from "@/app/lib/api-client";
 import {
   FORM,
@@ -16,7 +14,6 @@ import {
   choiceText,
   cleanAnswers,
   digits,
-  isInAppBrowser,
   isOptional,
   problemText,
   shownFields,
@@ -38,32 +35,53 @@ import type {
 
 const API = "/api/v1/hiring";
 const LANG_KEY = "fixxer_join_lang";
+/** The anonymous draft token the browser keeps, so a person can return with no login. */
+const DRAFT_KEY = "fixxer_join_draft";
+const DRAFT_HEADER = "X-Application-Draft";
 /** Wait for a pause in typing before saving. */
 const SAVE_AFTER_MS = 1200;
 
 /** Shown until the admin's own list has loaded. */
 const FIRST_APPLIANCES = ["AC", "Refrigerator", "Washing machine", "Microwave"];
 
-type View = "loading" | "signIn" | "closed" | "form" | "sent" | "failed";
-const codeOf = (error: unknown) =>
-  error instanceof ApiError ? (error.payload as { code?: string } | undefined)?.code : undefined;
+type Unsent = Extract<MyApplication, { sent: false }>;
+const EMPTY: Unsent = {
+  sent: false,
+  answers: Object.fromEntries(STEPS.map((step) => [step, {}])) as Record<Step, Answers>,
+  problems: {},
+  resumeAt: "about",
+};
+
+function readDraftId(): string {
+  try {
+    const saved = localStorage.getItem(DRAFT_KEY);
+    if (saved) return saved;
+  } catch {
+    // Private mode: a fresh id each visit, which simply starts a new draft.
+  }
+  const id = crypto.randomUUID();
+  try {
+    localStorage.setItem(DRAFT_KEY, id);
+  } catch {
+    // Same as above.
+  }
+  return id;
+}
+
+type View = "loading" | "closed" | "start" | "form" | "sent" | "failed";
 
 export default function JoinForm() {
-  const { user, token, loading, continueWithGoogle, logout } = useAuth();
   const [lang, setLang] = useState<Lang>("en");
-  const [inApp, setInApp] = useState(false);
   const [view, setView] = useState<View>("loading");
-  const [phoneLogin, setPhoneLogin] = useState(false);
   const [form, setForm] = useState<HiringForm | null>(null);
-  const [mine, setMine] = useState<Extract<MyApplication, { sent: false }> | null>(null);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [mine, setMine] = useState<Unsent>(EMPTY);
   const [number, setNumber] = useState("");
   const t = (words: Words) => words[lang];
-  // New visitors see the page at once, before the sign-in check is back.
-  const welcome = view === "signIn" || (view === "loading" && !token);
+  const started = STEPS.some((step) => Object.keys(mine.answers[step] ?? {}).length);
 
   useEffect(() => {
     void Promise.resolve().then(() => {
-      setInApp(isInAppBrowser(navigator.userAgent));
       try {
         if (localStorage.getItem(LANG_KEY) === "hi") setLang("hi");
       } catch {
@@ -85,31 +103,45 @@ export default function JoinForm() {
     try {
       const questions = await apiFetch<HiringForm>(`${API}/form`);
       setForm(questions);
-      if (token) {
-        const saved = await apiFetch<MyApplication>(`${API}/application`, { token });
-        if (saved.sent) {
-          setNumber(saved.number);
+      if (!questions.open) return setView("closed");
+      // Resume only if this browser already started an application.
+      let saved: string | null = null;
+      try {
+        saved = localStorage.getItem(DRAFT_KEY);
+      } catch {
+        saved = null;
+      }
+      if (saved) {
+        const application = await apiFetch<MyApplication>(`${API}/application`, {
+          headers: { [DRAFT_HEADER]: saved },
+        });
+        if (application.sent) {
+          setNumber(application.number);
           return setView("sent");
         }
-        setMine(saved);
+        setDraftId(saved);
+        setMine(application);
       }
-      setView(!questions.open ? "closed" : token ? "form" : "signIn");
-    } catch (error) {
-      const status = error instanceof ApiError ? error.status : 0;
-      setPhoneLogin(codeOf(error) === "GOOGLE_LOGIN_REQUIRED");
-      setView(status === 401 || status === 403 ? "signIn" : "failed");
+      setView("start");
+    } catch {
+      setView("failed");
     }
-  }, [token]);
+  }, []);
   useEffect(() => {
-    if (!loading) void Promise.resolve().then(load);
-  }, [loading, load]);
+    void Promise.resolve().then(load);
+  }, [load]);
+
+  const startForm = () => {
+    setDraftId((id) => id ?? readDraftId());
+    setView("form");
+  };
 
   return (
     <main lang={lang} className="join-shell min-h-dvh bg-surface text-on-surface">
-      <header className={welcome ? "bg-[#FEEFF2]" : undefined}>
+      <header className={view === "start" ? "bg-[#FEEFF2]" : undefined}>
         <div
           className={`mx-auto flex items-center justify-between gap-3 px-5 pt-5 ${
-            welcome ? "max-w-[1120px] sm:px-8" : "max-w-[560px]"
+            view === "start" ? "max-w-[1120px] sm:px-8" : "max-w-[560px]"
           }`}
         >
           <Link href="/" aria-label="Fixxer home">
@@ -126,27 +158,15 @@ export default function JoinForm() {
         </div>
       </header>
 
-      {welcome && (
+      {view === "start" && (
         <Welcome lang={lang} appliances={form?.choices.appliances ?? FIRST_APPLIANCES}>
           <section className="flex flex-col gap-3 rounded-2xl sm:max-w-[360px] bg-white p-5 shadow-[0_12px_32px_-12px_rgba(90,20,35,0.28)]">
-            <h2 className="text-[17px] font-bold leading-snug">{t(WORDS.signIn)}</h2>
-            {phoneLogin && <Note>{t(WORDS.phoneLogin)}</Note>}
-            {inApp && <Note>{t(WORDS.inApp)}</Note>}
-            {/* The height is Google's button, so nothing jumps when it arrives. */}
-            <div className="min-h-11">
-              {view === "signIn" &&
-                (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ? (
-                  <GoogleSignInButton
-                    divider={false}
-                    onCredential={async (idToken) => {
-                      await continueWithGoogle(idToken);
-                      setPhoneLogin(false);
-                    }}
-                  />
-                ) : (
-                  <Note>{t(WORDS.noGoogle)}</Note>
-                ))}
-            </div>
+            <h2 className="text-[17px] font-bold leading-snug">
+              {t(started ? WORDS.continueTitle : WORDS.startTitlePlain)}
+            </h2>
+            <Primary onClick={startForm}>
+              {t(started ? WORDS.continueApply : WORDS.applyNow)}
+            </Primary>
             <p className="text-[15px] leading-normal text-on-surface-variant">
               {t(WORDS.applyNote)}
             </p>
@@ -155,7 +175,7 @@ export default function JoinForm() {
       )}
 
       <div className="mx-auto flex max-w-[560px] flex-col gap-6 px-5 pb-10 pt-6 empty:hidden">
-        {view === "loading" && !welcome && (
+        {view === "loading" && (
           <p role="status" className="py-20 text-center text-on-surface-variant">
             {t(WORDS.heading)}…
           </p>
@@ -179,19 +199,26 @@ export default function JoinForm() {
 
         {view === "closed" && <Heading title={t(WORDS.closedTitle)} intro={t(WORDS.closedText)} />}
 
-        {view === "form" && form && mine && token && (
+        {view === "form" && form && draftId && (
           <Steps
-            key={token}
+            key={draftId}
             lang={lang}
             form={form}
             mine={mine}
-            token={token}
+            draftId={draftId}
             onSent={(value) => {
               setNumber(value);
               setView("sent");
               window.scrollTo(0, 0);
             }}
             onReload={() => {
+              try {
+                localStorage.removeItem(DRAFT_KEY);
+              } catch {
+                // Ignore: a new id is made on the next apply.
+              }
+              setDraftId(null);
+              setMine(EMPTY);
               setView("loading");
               void load();
             }}
@@ -219,25 +246,6 @@ export default function JoinForm() {
             <p className="text-[15px] text-on-surface-variant">{t(WORDS.noMoney)}</p>
           </section>
         )}
-
-        {token && user && view !== "loading" && (
-          <footer className="flex flex-wrap items-center gap-x-3 border-t border-zinc-300 pt-4 text-sm text-on-surface-variant">
-            <span className="min-w-0 break-all">
-              {t(WORDS.signedInAs)} {user.email || user.phone}
-            </span>
-            <button
-              type="button"
-              className="min-h-11 font-semibold text-on-surface underline underline-offset-4"
-              onClick={() => {
-                logout();
-                setMine(null);
-                setView("loading");
-              }}
-            >
-              {t(WORDS.notYou)}
-            </button>
-          </footer>
-        )}
       </div>
     </main>
   );
@@ -247,18 +255,19 @@ function Steps({
   lang,
   form,
   mine,
-  token,
+  draftId,
   onSent,
   onReload,
 }: {
   lang: Lang;
   form: HiringForm;
-  mine: Extract<MyApplication, { sent: false }>;
-  token: string;
+  mine: Unsent;
+  draftId: string;
   onSent: (number: string) => void;
   onReload: () => void;
 }) {
   const t = (words: Words) => words[lang];
+  const headers = { [DRAFT_HEADER]: draftId };
   const [step, setStep] = useState<Step>(mine.resumeAt);
   const [answers, setAnswers] = useState<Record<Step, Answers>>(() => ({
     ...mine.answers,
@@ -268,6 +277,8 @@ function Steps({
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  // A real applicant never sees this field; only a bot fills it.
+  const [honeypot, setHoneypot] = useState("");
   const top = useRef<HTMLHeadingElement>(null);
   const index = STEPS.indexOf(step);
 
@@ -280,7 +291,7 @@ function Steps({
         setStatus("saving");
         return apiFetch<MyApplication>(`${API}/application/steps/${name}`, {
           method: "PUT",
-          token,
+          headers,
           body: cleanAnswers(body),
         });
       });
@@ -290,7 +301,8 @@ function Steps({
       );
       return job;
     },
-    [token],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [draftId],
   );
   const forgetWaiting = () => {
     if (waiting.current) window.clearTimeout(waiting.current.timer);
@@ -307,7 +319,7 @@ function Steps({
       forgetWaiting();
       void apiFetch(`${API}/application/steps/${last.step}`, {
         method: "PUT",
-        token,
+        headers,
         body: cleanAnswers(last.answers),
         keepalive: true,
       }).then(
@@ -323,7 +335,8 @@ function Steps({
       document.removeEventListener("visibilitychange", onHide);
       flush();
     };
-  }, [token]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftId]);
 
   // Autofill changes several fields before the next render, so build on the latest.
   const latest = useRef(answers);
@@ -370,8 +383,8 @@ function Steps({
     if (wrong) {
       show(wrong, problems?.problems?.[wrong]);
       setMessage(t(WORDS.fix));
-    } else if (error instanceof ApiError && [401, 403, 409].includes(error.status)) {
-      // Signed out, form closed, or already sent from another tab.
+    } else if (error instanceof ApiError && [400, 409].includes(error.status)) {
+      // The draft is gone or already sent: start over cleanly.
       onReload();
     } else setMessage(t(WORDS.notSaved));
   };
@@ -393,7 +406,8 @@ function Steps({
       else {
         const sent = await apiFetch<MyApplication>(`${API}/application/submit`, {
           method: "POST",
-          token,
+          headers,
+          body: { hp: honeypot },
         });
         if (sent.sent) onSent(sent.number);
       }
@@ -409,7 +423,7 @@ function Steps({
     forgetWaiting();
     await queue.current;
     try {
-      await apiFetch(`${API}/application`, { method: "DELETE", token });
+      await apiFetch(`${API}/application`, { method: "DELETE", headers });
       onReload();
     } catch (error) {
       failed(error);
@@ -426,6 +440,17 @@ function Steps({
         if (!busy) void go("next");
       }}
     >
+      {/* Honeypot: off-screen and skipped by keyboard, so only bots fill it. */}
+      <input
+        type="text"
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        name="company"
+        value={honeypot}
+        onChange={(event) => setHoneypot(event.target.value)}
+        style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 }}
+      />
       <div className="flex flex-col gap-2">
         <div className="flex justify-between gap-3 text-sm font-semibold text-on-surface-variant">
           <span>{stepOf(index + 1, lang)}</span>
@@ -672,11 +697,6 @@ const Heading = ({ title, intro }: { title: string; intro: string }) => (
     <h1 className="text-[28px] font-extrabold leading-tight tracking-tight">{title}</h1>
     <p className="text-base leading-relaxed text-on-surface-variant">{intro}</p>
   </div>
-);
-const Note = ({ children }: { children: ReactNode }) => (
-  <p className="rounded-[10px] bg-amber-50 px-4 py-3 text-[15px] leading-normal text-amber-950">
-    {children}
-  </p>
 );
 function Primary({
   children,

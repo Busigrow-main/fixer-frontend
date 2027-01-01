@@ -44,6 +44,10 @@ type Props = {
   /** assign: pick technician + slot. reschedule: re-time (or extend, if running) the current staff job. */
   mode: "assign" | "reschedule";
   initialTechnicianId?: string;
+  /** Pre-fill the slot from a drag-drop on the board (overrides the booking-derived defaults). */
+  initialDate?: string;
+  initialStart?: string;
+  initialDuration?: string;
   onClose: () => void;
   onDone: () => void;
 };
@@ -105,6 +109,9 @@ export default function StaffSlotModal({
   technicians,
   mode,
   initialTechnicianId,
+  initialDate,
+  initialStart,
+  initialDuration,
   onClose,
   onDone,
 }: Props) {
@@ -125,27 +132,30 @@ export default function StaffSlotModal({
 
   const [technicianId, setTechnicianId] = useState(defaultTechnicianId);
   const [date, setDate] = useState(
-    booking.scheduledStart
-      ? istDateKey(booking.scheduledStart)
-      : booking.preferredVisitDate && booking.preferredVisitDate >= istDateKey()
-        ? booking.preferredVisitDate
-        : istDateKey(),
+    initialDate ||
+      (booking.scheduledStart
+        ? istDateKey(booking.scheduledStart)
+        : booking.preferredVisitDate && booking.preferredVisitDate >= istDateKey()
+          ? booking.preferredVisitDate
+          : istDateKey()),
   );
   const [start, setStart] = useState(
-    booking.scheduledStart
-      ? istTimeValue(booking.scheduledStart)
-      : (booking.preferredVisitSlot && PREFERRED_SLOT_START[booking.preferredVisitSlot]) || "",
+    initialStart ||
+      (booking.scheduledStart
+        ? istTimeValue(booking.scheduledStart)
+        : (booking.preferredVisitSlot && PREFERRED_SLOT_START[booking.preferredVisitSlot]) || ""),
   );
   const [duration, setDuration] = useState<string>(
-    booking.scheduledStart && booking.scheduledEnd
-      ? String(
-          Math.round(
-            (new Date(booking.scheduledEnd).getTime() -
-              new Date(booking.scheduledStart).getTime()) /
-              60_000,
-          ),
-        )
-      : "",
+    initialDuration ??
+      (booking.scheduledStart && booking.scheduledEnd
+        ? String(
+            Math.round(
+              (new Date(booking.scheduledEnd).getTime() -
+                new Date(booking.scheduledStart).getTime()) /
+                60_000,
+            ),
+          )
+        : ""),
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");

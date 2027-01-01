@@ -2141,3 +2141,205 @@ html[data-admin-theme="dark"] {
   .erp-timeline time { grid-column: 2; }
   .erp-timeline .erp-icon { grid-row: span 3; }
 }
+
+/* Dispatcher board: drag a job onto a technician row to schedule it. */
+.sched-block { transition: box-shadow 0.12s ease, transform 0.12s ease; }
+.sched-block:hover { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28); }
+.sched-block:active { cursor: grabbing; }
+.sched-card:active { cursor: grabbing; }
+.sched-block-dragging { opacity: 0.4; }
+.sched-track { border-radius: 8px; transition: background 0.12s ease, box-shadow 0.12s ease; }
+.sched-track-armed { background: rgba(127, 127, 127, 0.05); }
+.sched-track-over {
+  background: var(--admin-accent-soft, rgba(200, 16, 46, 0.1));
+  box-shadow: inset 0 0 0 1px rgba(200, 16, 46, 0.4);
+}
+.sched-drop-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--admin-accent, #c8102e);
+  transform: translateX(-1px);
+  pointer-events: none;
+  z-index: 3;
+}
+.sched-drop-pill {
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  background: var(--admin-accent, #c8102e);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+/* Unassigned panel doubles as a drop target to take a job off the board. */
+.sched-unassign { transition: box-shadow 0.12s ease, background 0.12s ease; }
+.sched-unassign-armed { box-shadow: inset 0 0 0 1px rgba(200, 16, 46, 0.35); }
+.sched-unassign-over {
+  box-shadow: inset 0 0 0 2px var(--admin-accent, #c8102e);
+  background: var(--admin-accent-soft, rgba(200, 16, 46, 0.1));
+}
+.sched-unassign-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border: 1px dashed var(--admin-accent, #c8102e);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--admin-accent, #c8102e);
+  background: var(--admin-accent-soft, rgba(200, 16, 46, 0.08));
+}
+.sched-unassign-hint .material-symbols-outlined { font-size: 18px; }
+
+/* Drag the right edge of a job to change how long it takes. */
+.sched-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 9px;
+  cursor: ew-resize;
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+  touch-action: none;
+}
+.sched-block:hover .sched-resize { background: rgba(255, 255, 255, 0.18); }
+.sched-resize:hover { background: var(--admin-accent, #c8102e) !important; }
+.sched-resize-pill {
+  position: absolute;
+  top: -20px;
+  right: -4px;
+  white-space: nowrap;
+  background: var(--admin-accent, #c8102e);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  z-index: 4;
+}
+
+/* ERP kanban board (Pay approvals) + draggable cards. */
+.erp-kanban {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 860px) { .erp-kanban { grid-template-columns: 1fr; } }
+.erp-kanban-col {
+  background: var(--admin-surface-2, rgba(127, 127, 127, 0.05));
+  border: 1px solid var(--admin-border, rgba(127, 127, 127, 0.2));
+  border-radius: 12px;
+  padding: 12px;
+  min-height: 160px;
+  transition: box-shadow 0.12s ease, background 0.12s ease;
+}
+.erp-kanban-col-armed { border-style: dashed; }
+.erp-kanban-col-over {
+  background: var(--admin-accent-soft, rgba(200, 16, 46, 0.08));
+  box-shadow: inset 0 0 0 2px var(--admin-accent, #c8102e);
+}
+.erp-kanban-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.erp-kanban-head h3 { font-size: 14px; font-weight: 700; margin: 0; }
+.erp-kanban-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--admin-text-dim);
+  background: var(--admin-border, rgba(127, 127, 127, 0.2));
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.erp-kanban-hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--admin-accent, #c8102e);
+  border: 1px dashed var(--admin-accent, #c8102e);
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-bottom: 10px;
+  text-align: center;
+}
+.erp-kanban-cards { display: grid; gap: 10px; }
+.erp-card {
+  background: var(--admin-surface, #fff);
+  color: var(--admin-text, #15181d);
+  border: 1px solid var(--admin-border, rgba(127, 127, 127, 0.2));
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  display: grid;
+  gap: 6px;
+}
+.erp-card-draggable { cursor: grab; }
+.erp-card-draggable:active { cursor: grabbing; }
+.erp-card-draggable:hover { border-color: var(--admin-border-hover, rgba(127, 127, 127, 0.4)); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1); }
+.erp-card-dragging { opacity: 0.4; }
+.erp-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.erp-card-amount { font-weight: 700; white-space: nowrap; }
+.erp-card-body { color: var(--admin-text); }
+.erp-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+
+/* Money: two-pane bank reconciliation (drag a payment onto its statement line). */
+.erp-reconcile {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 860px) { .erp-reconcile { grid-template-columns: 1fr; } }
+.erp-reconcile-pane {
+  background: var(--admin-surface-2, rgba(127, 127, 127, 0.05));
+  border: 1px solid var(--admin-border, rgba(127, 127, 127, 0.2));
+  border-radius: 12px;
+  padding: 12px;
+}
+.erp-reconcile-pane > h3 { font-size: 14px; font-weight: 700; margin: 0 0 10px; }
+.erp-reconcile-list { display: grid; gap: 10px; }
+.erp-line {
+  background: var(--admin-surface, #fff);
+  color: var(--admin-text, #15181d);
+  border: 1px solid var(--admin-border, rgba(127, 127, 127, 0.2));
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  display: grid;
+  gap: 4px;
+  transition: box-shadow 0.12s ease, background 0.12s ease, opacity 0.12s ease;
+}
+.erp-line-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.erp-line-head strong { font-size: 15px; }
+.erp-line-open { border-style: dashed; }
+.erp-line-ok { box-shadow: inset 0 0 0 1px rgba(46, 160, 67, 0.5); }
+.erp-line-over.erp-line-ok {
+  box-shadow: inset 0 0 0 2px #2ea043;
+  background: rgba(46, 160, 67, 0.08);
+}
+.erp-line-no { opacity: 0.45; }
+.erp-pill {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  border-radius: 999px;
+  padding: 2px 7px;
+}
+.erp-pill-in { background: rgba(46, 160, 67, 0.18); color: #2ea043; }
+.erp-pill-out { background: var(--admin-accent-soft, rgba(200, 16, 46, 0.12)); color: var(--admin-accent, #c8102e); }

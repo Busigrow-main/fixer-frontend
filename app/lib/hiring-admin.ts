@@ -83,19 +83,15 @@ export function nextMove(
 
 export const QUESTION_LABELS: Record<string, string> = {
   email: "Email",
-  languages: "Languages",
   work: "Work they can do alone",
   brands: "Brands worked on",
   lastWorkplace: "Last workplace",
   certificates: "Certificates",
   summary: "About their work",
   reference: "Reference",
-  expectedPay: "Expected monthly pay",
-  tools: "Tools they own",
-  heardFrom: "How they heard about us",
 };
 /** Someone honest may have none of these to tick, so they cannot be required. */
-export const TICK_ONLY_QUESTIONS = ["work", "brands", "certificates", "tools"];
+export const TICK_ONLY_QUESTIONS = ["work", "brands", "certificates"];
 
 export function applicationsPath(query: Record<string, string | number>) {
   const params = new URLSearchParams();

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import type { DragEvent as ReactDragEvent, PointerEvent as ReactPointerEvent } from "react";
 import { useAuth } from "@/app/context/AuthContext";
 import { technicianListPath } from "@/app/lib/erp";
 import { API_URL } from "@/app/config";
@@ -9,9 +10,14 @@ import StaffSlotModal, { StaffSlotBooking } from "@/app/admin/components/StaffSl
 import {
   BOARD_HOURS,
   formatIstRange,
+  formatIstTime,
   isRunningJob,
   istDateKey,
+  istMinuteOfDay,
+  istTimeValue,
+  istToIso,
   timelinePlacement,
+  trackTimeFromFraction,
 } from "@/app/lib/admin-schedule";
 
 type BoardBooking = StaffSlotBooking & {
@@ -45,6 +51,32 @@ type DaySchedule = {
 };
 
 type SelectedJob = { booking: BoardBooking; technicianName: string };
+
+/** What a dragged job carries across the board. */
+type DragJob = {
+  id: string;
+  /** Where it came from: the unassigned list, or a technician row. */
+  source: "unassigned" | "assigned";
+  fromTech?: string;
+  /** Existing length in minutes, so a move keeps its duration. */
+  durationMinutes?: number;
+  /** Cursor offset inside the block at grab time, as a fraction of the whole track. */
+  grabOffset: number;
+};
+
+/** The vertical drop marker shown under the cursor while dragging over a row. */
+type DropHint = { techId: string; leftPct: number; time: string };
+
+type SlotModalState = {
+  booking: StaffSlotBooking;
+  mode: "assign" | "reschedule";
+  initialTechnicianId?: string;
+  initialDate?: string;
+  initialStart?: string;
+  initialDuration?: string;
+};
+
+const DRAG_MIME = "application/fixxer-job";
 
 const STATUS_COLOR: Record<string, string> = {
   ASSIGNED: "rgba(200, 16, 46, 0.18)",
@@ -88,11 +120,12 @@ export default function AdminSchedulePage() {
   const [technicians, setTechnicians] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [slotModal, setSlotModal] = useState<{
-    booking: StaffSlotBooking;
-    mode: "assign" | "reschedule";
-  } | null>(null);
+  const [slotModal, setSlotModal] = useState<SlotModalState | null>(null);
   const [selected, setSelected] = useState<SelectedJob | null>(null);
+  const [drag, setDrag] = useState<DragJob | null>(null);
+  const [hint, setHint] = useState<DropHint | null>(null);
+  const [overUnassign, setOverUnassign] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; bad?: boolean } | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [completionCode, setCompletionCode] = useState("");
@@ -134,11 +167,153 @@ export default function AdminSchedulePage() {
     void load();
   }, [load]);
 
+  // Good news clears itself; an error stays until the next action.
+  useEffect(() => {
+    if (!notice || notice.bad) return;
+    const t = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
   const openJob = (booking: BoardBooking, technicianName: string) => {
     setSelected({ booking, technicianName });
     setActionError("");
     setCompletionCode("");
   };
+
+  // --- Drag-to-dispatch: drop a job on a technician row to set who and when. ---
+  const beginDrag = (e: ReactDragEvent, job: Omit<DragJob, "grabOffset">, leftPct = 0) => {
+    const track = (e.currentTarget as HTMLElement).closest("[data-track]");
+    let grabOffset = 0;
+    if (track && job.source === "assigned") {
+      const rect = track.getBoundingClientRect();
+      grabOffset = (e.clientX - rect.left) / rect.width - leftPct / 100;
+    }
+    const payload: DragJob = { ...job, grabOffset };
+    e.dataTransfer.setData(DRAG_MIME, JSON.stringify(payload));
+    e.dataTransfer.effectAllowed = "move";
+    setDrag(payload);
+  };
+
+  const dropTime = (e: ReactDragEvent, grabOffset: number) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const fraction = (e.clientX - rect.left) / rect.width - grabOffset;
+    return trackTimeFromFraction(fraction);
+  };
+
+  const rowDragOver = (e: ReactDragEvent, techId: string) => {
+    if (!drag) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    const time = dropTime(e, drag.grabOffset);
+    const [h, m] = time.split(":").map(Number);
+    const leftPct = ((h * 60 + m - 8 * 60) / (13 * 60)) * 100;
+    setHint({ techId, leftPct, time });
+  };
+
+  const rowDrop = (e: ReactDragEvent, tech: BoardTechnician) => {
+    e.preventDefault();
+    const raw = e.dataTransfer.getData(DRAG_MIME);
+    setHint(null);
+    setDrag(null);
+    if (!raw) return;
+    const job: DragJob = JSON.parse(raw);
+    const start = dropTime(e, job.grabOffset);
+    const booking =
+      tech.bookings.find((b) => b._id === job.id) ?? data?.unassigned.find((b) => b._id === job.id);
+    if (!booking) return;
+    const duration = job.durationMinutes ? String(job.durationMinutes) : undefined;
+    // Same technician → re-time; new technician or fresh job → (re)assign to this row.
+    const reassign = job.source === "unassigned" || job.fromTech !== tech._id;
+    setSlotModal({
+      booking,
+      mode: reassign ? "assign" : "reschedule",
+      initialTechnicianId: reassign ? tech._id : undefined,
+      initialDate: day,
+      initialStart: start,
+      initialDuration: duration,
+    });
+  };
+
+  const endDrag = () => {
+    setDrag(null);
+    setHint(null);
+    setOverUnassign(false);
+  };
+
+  // Drop a scheduled job on the Unassigned panel to take it off the board.
+  const unassignBooking = async (id: string) => {
+    if (!token) return;
+    setActionBusy(true);
+    try {
+      const res = await fetch(`${API_URL}/admin/bookings/${id}/unassign`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(errorText(body, "Could not unassign the job"));
+      setSelected((prev) => (prev?.booking._id === id ? null : prev));
+      setNotice({ text: "Job unassigned — it's back in the pool, ready to reschedule." });
+      await load();
+    } catch (err) {
+      setNotice({
+        text: err instanceof Error ? err.message : "Could not unassign the job",
+        bad: true,
+      });
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const unassignDrop = (e: ReactDragEvent) => {
+    e.preventDefault();
+    const raw = e.dataTransfer.getData(DRAG_MIME);
+    setHint(null);
+    setDrag(null);
+    setOverUnassign(false);
+    if (!raw) return;
+    const job: DragJob = JSON.parse(raw);
+    if (job.source !== "assigned") return; // already unassigned
+    void unassignBooking(job.id);
+  };
+
+  // --- Resize a block's right edge to change its length; the modal confirms the change. ---
+  const [resizePreview, setResizePreview] = useState<{ id: string; endMin: number } | null>(null);
+
+  const startResize = (e: ReactPointerEvent, b: BoardBooking) => {
+    e.preventDefault(); // suppresses the native drag for this gesture
+    e.stopPropagation();
+    const track = (e.currentTarget as HTMLElement).closest("[data-track]") as HTMLElement | null;
+    if (!track || !b.scheduledStart || !b.scheduledEnd) return;
+    const startMin = istMinuteOfDay(b.scheduledStart);
+    const origEndMin = istMinuteOfDay(b.scheduledEnd);
+    let latestEndMin = origEndMin;
+    const move = (ev: PointerEvent) => {
+      const rect = track.getBoundingClientRect();
+      const [h, m] = trackTimeFromFraction((ev.clientX - rect.left) / rect.width, 15)
+        .split(":")
+        .map(Number);
+      latestEndMin = Math.max(startMin + 15, h * 60 + m);
+      setResizePreview({ id: b._id, endMin: latestEndMin });
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setResizePreview(null);
+      if (latestEndMin === origEndMin) return;
+      setSlotModal({
+        booking: b,
+        mode: "reschedule",
+        initialDate: istDateKey(b.scheduledStart!),
+        initialStart: istTimeValue(b.scheduledStart!),
+        initialDuration: String(latestEndMin - startMin),
+      });
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  const minToLabel = (min: number) =>
+    `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
   const setStatus = async (booking: BoardBooking, status: string, fixxerCode?: string) => {
     if (!token) return;
@@ -299,6 +474,28 @@ export default function AdminSchedulePage() {
         </div>
       )}
 
+      {notice && (
+        <div
+          role={notice.bad ? "alert" : "status"}
+          className="admin-card"
+          style={{
+            padding: "10px 14px",
+            marginBottom: 16,
+            fontSize: 13,
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            border: `1px solid ${notice.bad ? "rgba(200,16,46,0.5)" : "rgba(46,160,67,0.5)"}`,
+            color: notice.bad ? "#ffb4c0" : "inherit",
+          }}
+        >
+          <span className="material-symbols-outlined" aria-hidden>
+            {notice.bad ? "error" : "check_circle"}
+          </span>
+          {notice.text}
+        </div>
+      )}
+
       <div
         style={{
           display: "grid",
@@ -366,7 +563,16 @@ export default function AdminSchedulePage() {
                     </div>
                   )}
                 </div>
-                <div style={{ position: "relative", height: 44 }}>
+                <div
+                  data-track
+                  className={`sched-track${drag ? " sched-track-armed" : ""}${hint?.techId === tech._id ? " sched-track-over" : ""}`}
+                  style={{ position: "relative", height: 44 }}
+                  onDragOver={(e) => rowDragOver(e, tech._id)}
+                  onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node)) setHint(null);
+                  }}
+                  onDrop={(e) => rowDrop(e, tech)}
+                >
                   {BOARD_HOURS.map((h, i) => (
                     <div
                       key={h}
@@ -379,18 +585,56 @@ export default function AdminSchedulePage() {
                       }}
                     />
                   ))}
+                  {hint?.techId === tech._id && (
+                    <div
+                      className="sched-drop-line"
+                      style={{ left: `${Math.max(0, Math.min(hint.leftPct, 100))}%` }}
+                    >
+                      <span className="sched-drop-pill">
+                        {formatIstTime(istToIso(day, hint.time))}
+                      </span>
+                    </div>
+                  )}
                   {tech.bookings.map((b) => {
-                    const { leftPct, widthPct } = timelinePlacement(
-                      b.scheduledStart,
-                      b.scheduledEnd,
-                    );
+                    const { leftPct } = timelinePlacement(b.scheduledStart, b.scheduledEnd);
                     const active = sel?._id === b._id;
+                    const running = isRunningJob(b.status);
+                    const durationMinutes = Math.round(
+                      (new Date(b.scheduledEnd).getTime() - new Date(b.scheduledStart).getTime()) /
+                        60_000,
+                    );
+                    const resizable = b.status === "ASSIGNED" || running;
+                    const previewing = resizePreview?.id === b._id;
+                    // While resizing, the block grows live to the previewed end time.
+                    const endMin = previewing
+                      ? resizePreview!.endMin
+                      : Math.min(istMinuteOfDay(b.scheduledEnd), 21 * 60);
+                    const startMin = Math.max(istMinuteOfDay(b.scheduledStart), 8 * 60);
+                    const widthPct = Math.max(
+                      ((Math.min(endMin, 21 * 60) - startMin) / (13 * 60)) * 100,
+                      1.5,
+                    );
                     return (
                       <button
                         key={b._id}
                         type="button"
+                        draggable={!running}
+                        onDragStart={(e) =>
+                          beginDrag(
+                            e,
+                            {
+                              id: b._id,
+                              source: "assigned",
+                              fromTech: tech._id,
+                              durationMinutes,
+                            },
+                            leftPct,
+                          )
+                        }
+                        onDragEnd={endDrag}
                         onClick={() => openJob(b, tech.name)}
-                        title={`${b.serviceId?.name || "Job"} · ${formatIstRange(b.scheduledStart, b.scheduledEnd)} · ${STATUS_LABEL[b.status] || b.status}${b.opsPartsWait ? " · waiting for parts" : ""}${b.overflow ? " · runs past 9 PM" : ""}`}
+                        title={`${b.serviceId?.name || "Job"} · ${formatIstRange(b.scheduledStart, b.scheduledEnd)} · ${STATUS_LABEL[b.status] || b.status}${b.opsPartsWait ? " · waiting for parts" : ""}${b.overflow ? " · runs past 9 PM" : ""}${running ? "" : " · drag to move or reassign"}`}
+                        className={`sched-block${drag?.id === b._id ? " sched-block-dragging" : ""}`}
                         style={{
                           position: "absolute",
                           left: `${leftPct}%`,
@@ -403,7 +647,7 @@ export default function AdminSchedulePage() {
                           fontSize: 11,
                           lineHeight: 1.25,
                           textAlign: "left",
-                          cursor: "pointer",
+                          cursor: running ? "pointer" : "grab",
                           background: STATUS_COLOR[b.status] || "rgba(127,127,127,0.2)",
                           border: `${b.overflow || active ? 2 : 1}px ${b.opsPartsWait ? "dashed" : "solid"} ${
                             b.overflow ? "#C8102E" : active ? "#D48F0E" : "rgba(127,127,127,0.25)"
@@ -417,6 +661,21 @@ export default function AdminSchedulePage() {
                         <div style={{ whiteSpace: "nowrap", opacity: 0.8 }}>
                           {formatIstRange(b.scheduledStart, b.scheduledEnd)}
                         </div>
+                        {previewing && (
+                          <span className="sched-resize-pill">
+                            {formatIstTime(
+                              istToIso(istDateKey(b.scheduledStart), minToLabel(endMin)),
+                            )}
+                          </span>
+                        )}
+                        {resizable && (
+                          <span
+                            className="sched-resize"
+                            onPointerDown={(e) => startResize(e, b)}
+                            title="Drag to change how long the job takes"
+                            aria-hidden
+                          />
+                        )}
                       </button>
                     );
                   })}
@@ -425,8 +684,10 @@ export default function AdminSchedulePage() {
             ))}
           </div>
           <p style={{ fontSize: 12, color: "var(--admin-text-dim)", marginTop: 12 }}>
-            8 AM – 9 PM IST. Click a job to start, extend or complete it. Red outline: an overrun
-            would push it past 9 PM. Dashed: waiting for parts (doesn&apos;t push later jobs).
+            8 AM – 9 PM IST. Drag a job sideways to re-time it, onto another technician to reassign,
+            or onto the Unassigned panel to take it off the board. Click a job to start, extend or
+            complete it. Red outline: an overrun would push it past 9 PM. Dashed: waiting for parts
+            (doesn&apos;t push later jobs).
           </p>
         </div>
 
@@ -557,7 +818,29 @@ export default function AdminSchedulePage() {
             </div>
           )}
 
-          <div className="admin-card" style={{ padding: 16 }}>
+          <div
+            className={`admin-card sched-unassign${drag?.source === "assigned" ? " sched-unassign-armed" : ""}${overUnassign ? " sched-unassign-over" : ""}`}
+            style={{ padding: 16 }}
+            onDragOver={(e) => {
+              if (drag?.source !== "assigned") return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
+              setHint(null);
+              setOverUnassign(true);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node)) setOverUnassign(false);
+            }}
+            onDrop={unassignDrop}
+          >
+            {drag?.source === "assigned" && (
+              <div className="sched-unassign-hint">
+                <span className="material-symbols-outlined" aria-hidden>
+                  logout
+                </span>
+                Drop here to unassign — frees the technician and the slot.
+              </div>
+            )}
             <h3 style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
               Unassigned for {data?.date || day}
             </h3>
@@ -568,10 +851,19 @@ export default function AdminSchedulePage() {
             {data && data.unassigned.length === 0 && (
               <p style={{ fontSize: 13, color: "var(--admin-text-dim)" }}>Nothing waiting.</p>
             )}
+            {data && data.unassigned.length > 0 && (
+              <p style={{ fontSize: 12, color: "var(--admin-text-dim)", marginBottom: 10 }}>
+                Drag a job onto a technician&apos;s row to schedule it, or use Schedule.
+              </p>
+            )}
             <div style={{ display: "grid", gap: 10 }}>
               {data?.unassigned.map((b) => (
                 <div
                   key={b._id}
+                  draggable
+                  onDragStart={(e) => beginDrag(e, { id: b._id, source: "unassigned" })}
+                  onDragEnd={endDrag}
+                  className={`sched-card${drag?.id === b._id ? " sched-block-dragging" : ""}`}
                   style={{
                     border: "1px solid rgba(127,127,127,0.25)",
                     borderRadius: 10,
@@ -579,6 +871,7 @@ export default function AdminSchedulePage() {
                     fontSize: 13,
                     display: "grid",
                     gap: 4,
+                    cursor: "grab",
                   }}
                 >
                   <div style={{ fontWeight: 600 }}>
@@ -623,6 +916,10 @@ export default function AdminSchedulePage() {
           booking={slotModal.booking}
           technicians={technicians}
           mode={slotModal.mode}
+          initialTechnicianId={slotModal.initialTechnicianId}
+          initialDate={slotModal.initialDate}
+          initialStart={slotModal.initialStart}
+          initialDuration={slotModal.initialDuration}
           onClose={() => setSlotModal(null)}
           onDone={() => {
             setSlotModal(null);

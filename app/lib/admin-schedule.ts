@@ -99,7 +99,9 @@ export function isOutsideWorkingHours(input: {
   durationMinutes: number | string;
 }): boolean {
   const start = timeToMinutes(input.start);
-  return start < WORKDAY_START_MINUTES || start + Number(input.durationMinutes) > WORKDAY_END_MINUTES;
+  return (
+    start < WORKDAY_START_MINUTES || start + Number(input.durationMinutes) > WORKDAY_END_MINUTES
+  );
 }
 
 export function slotFromInput(input: {
@@ -133,11 +135,7 @@ export function parseSlotConflict(status: number, data: unknown): SlotConflict |
       ? (body.message as Record<string, unknown>)
       : null;
   const candidate =
-    body.code === "SLOT_CONFLICT"
-      ? body
-      : nested?.code === "SLOT_CONFLICT"
-        ? nested
-        : null;
+    body.code === "SLOT_CONFLICT" ? body : nested?.code === "SLOT_CONFLICT" ? nested : null;
   if (!candidate) return null;
   const conflicts = Array.isArray(candidate.conflicts)
     ? candidate.conflicts.flatMap((item) => {
@@ -171,14 +169,16 @@ export function parseSlotConflict(status: number, data: unknown): SlotConflict |
     conflicts,
     technicianUnavailable: !!candidate.technicianUnavailable,
     outsideWorkingHours: !!candidate.outsideWorkingHours,
-    nextFreeStart:
-      typeof candidate.nextFreeStart === "string" ? candidate.nextFreeStart : null,
+    nextFreeStart: typeof candidate.nextFreeStart === "string" ? candidate.nextFreeStart : null,
     freeTechnicians,
   };
 }
 
 /** Horizontal placement (in % of the 8 AM–9 PM board) for a slot block. */
-export function timelinePlacement(start: Date | string, end: Date | string): {
+export function timelinePlacement(
+  start: Date | string,
+  end: Date | string,
+): {
   leftPct: number;
   widthPct: number;
 } {
@@ -191,6 +191,19 @@ export function timelinePlacement(start: Date | string, end: Date | string): {
   const leftPct = ((s - WORKDAY_START_MINUTES) / span) * 100;
   const widthPct = Math.max(((e - s) / span) * 100, 1.5);
   return { leftPct, widthPct };
+}
+
+/**
+ * Inverse of timelinePlacement: a 0–1 fraction across the 8 AM–9 PM track → IST "HH:mm".
+ * Snapped to `snap` minutes and clamped so a slot can still start inside the board.
+ * Used when a job is dropped on the dispatcher board to read the time from the drop point.
+ */
+export function trackTimeFromFraction(fraction: number, snap = 15): string {
+  const span = WORKDAY_END_MINUTES - WORKDAY_START_MINUTES;
+  const raw = WORKDAY_START_MINUTES + Math.max(0, Math.min(1, fraction)) * span;
+  const snapped = Math.round(raw / snap) * snap;
+  const minutes = Math.max(WORKDAY_START_MINUTES, Math.min(snapped, WORKDAY_END_MINUTES - snap));
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
 /** Hour labels for the board header: 8, 9, … 21. */
